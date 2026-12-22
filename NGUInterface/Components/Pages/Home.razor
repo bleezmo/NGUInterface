@@ -1,0 +1,257 @@
+﻿@page "/"
+@implements IDisposable
+@inject RunManager Runs
+@inject SchwabStatus Schwab
+@inject SchwabSignIn SignIn
+
+<PageTitle>NGUI · Run</PageTitle>
+
+<h1>Run</h1>
+
+<section class="cards">
+    <div class="card @(token.Found && !token.Expired && !token.ExpiresSoon ? "ok" : "bad")">
+        <h2>Schwab sign-in</h2>
+        @if (!token.Found)
+        {
+            <p>No refresh token found. Sign in to Schwab to create one.</p>
+        }
+        else if (token.Expired)
+        {
+            <p>Probably expired (issued @token.IssuedLocal?.ToString("ddd MMM d HH:mm")). Sign in to Schwab to renew it.</p>
+        }
+        else
+        {
+            <p>Expires in about @Span(token.Remaining!.Value) <span class="muted">(issued @token.IssuedLocal?.ToString("ddd MMM d HH:mm"))</span></p>
+        }
+        <div class="buttons">
+            <button disabled="@(signIn.State == SignInState.Waiting)" @onclick="StartSignIn">Sign in to Schwab</button>
+            <button class="secondary" disabled="@checkingSignIn" @onclick="CheckSignIn">@(checkingSignIn ? "Checking…" : "Check sign-in")</button>
+        </div>
+        @if (signIn.State == SignInState.Waiting)
+        {
+            <div class="signin">
+                <p>Waiting for Schwab. <a href="@signIn.AuthorizeUrl" target="_blank" rel="noopener">Open the Schwab login</a>, sign in and approve access. Schwab then shows a confirmation page in that tab, and this card updates. Gives up after 10 minutes.</p>
+                <button class="secondary" @onclick="SignIn.Cancel">Cancel sign-in</button>
+            </div>
+        }
+        else if (signIn.State is SignInState.Succeeded or SignInState.Failed && signIn.Message != null)
+        {
+            <p class="@(signIn.State == SignInState.Succeeded ? "ok-text" : "err-text")">@signIn.Message</p>
+        }
+        @if (signInCheck != null)
+        {
+            <pre class="@(signInCheck.Ok ? "ok-text" : "err-text")">@signInCheck.Output</pre>
+        }
+    </div>
+    <div class="card @(runnerRunning ? "bad" : "ok")">
+        <h2>Scheduled runner</h2>
+        <p>@(runnerRunning ? "Running now. NGUI can't start a run until it finishes." : "Not running.")</p>
+        <p class="muted">Runs weekdays at 6:15 AM from Task Scheduler.</p>
+    </div>
+</section>
+
+<section class="actions">
+    <button disabled="@busy" @onclick="@(() => Start(RunTypes.DATA_COLLECT_RUN))">Collect data</button>
+    <button class="trade" disabled="@(busy || !Runs.TradingEnabled)" @onclick="@(() => AskToConfirm(RunTypes.RUN_BOTH))">Collect and trade</button>
+    <button class="trade" disabled="@(busy || !Runs.TradingEnabled)" @onclick="@(() => AskToConfirm(RunTypes.TRADE_RUN))">Trade only</button>
+    @if (!Runs.TradingEnabled)
+    {
+        <span class="muted">Trading is turned off (LocalRunner:EnableTrading in appsettings.json).</span>
+    }
+</section>
+
+@if (confirming != null)
+{
+    <div class="confirm" role="alertdialog">
+        <p><strong>@Describe(confirming)</strong> places real orders in your Schwab account.</p>
+        <button class="trade" @onclick="Confirm">Place orders</button>
+        <button class="secondary" @onclick="@(() => confirming = null)">Cancel</button>
+    </div>
+}
+
+@if (message != null)
+{
+    <p class="notice">@message</p>
+}
+
+@if (shown != null)
+{
+    <section class="run">
+        <div class="run-head">
+            <h2>@Describe(shown.RunType)</h2>
+            <span class="status @StatusCss(shown)">@Status(shown)</span>
+            <span class="muted">started @shown.Started.ToString("HH:mm:ss") · @Span((shown.Finished ?? DateTimeOffset.Now) - shown.Started)</span>
+            <span class="counts">@shown.Warnings warnings · @shown.Errors errors</span>
+            @if (shown.IsRunning)
+            {
+                <button class="secondary" disabled="@shown.CancelRequested" @onclick="Runs.Cancel">@(shown.CancelRequested ? "Stopping…" : "Stop")</button>
+            }
+            <LevelSelect @bind-Value="minLevel" />
+        </div>
+        @{ var entries = shown.Entries.Where(e => e.Level >= minLevel).ToList(); }
+        @if (entries.Count > MaxShown)
+        {
+            <p class="muted">Showing the last @MaxShown of @entries.Count entries. All entries are in the NGUI runs log.</p>
+        }
+        <LogTable Entries="@entries.Skip(Math.Max(0, entries.Count - MaxShown)).ToList()" Empty="Nothing logged yet." />
+    </section>
+}
+
+@if (Runs.History.Count > 1)
+{
+    <section>
+        <h2>Earlier runs</h2>
+        <table class="history">
+            <thead><tr><th>Run</th><th>Started</th><th>Took</th><th>Result</th><th>Warnings</th><th>Errors</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var run in Runs.History.Skip(1))
+                {
+                    <tr>
+                        <td>@Describe(run.RunType)</td>
+                        <td>@run.Started.ToString("MMM d HH:mm:ss")</td>
+                        <td>@Span((run.Finished ?? DateTimeOffset.Now) - run.Started)</td>
+                        <td class="@StatusCss(run)">@Status(run)</td>
+                        <td>@run.Warnings</td>
+                        <td>@run.Errors</td>
+                        <td><button class="link" @onclick="@(() => selected = run)">show</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+}
+
+@code {
+    private const int MaxShown = 1000;
+
+    private TokenStatus token = new(false, null, null, null);
+    private bool runnerRunning;
+    private string? confirming;
+    private string? message;
+    private bool checkingSignIn;
+    private SignInCheck? signInCheck;
+    private SignInStatus signIn => SignIn.Status;
+    private LogLevel minLevel = LogLevel.Information;
+    private RunState? selected;
+    private volatile bool dirty;
+    private Timer? timer;
+    private int ticks;
+
+    private bool busy => Runs.Current != null || runnerRunning;
+    private RunState? shown => Runs.Current ?? selected ?? Runs.History.FirstOrDefault();
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+        Runs.Changed += OnChanged;
+        SignIn.Changed += OnSignInChanged;
+        // Redraw at most twice a second while logs stream in; recheck the runner and token every 5 seconds.
+        timer = new Timer(_ => InvokeAsync(Tick), null, 500, 500);
+    }
+
+    private void OnChanged() => dirty = true;
+
+    private void OnSignInChanged()
+    {
+        token = Schwab.Token();
+        dirty = true;
+    }
+
+    private async Task StartSignIn()
+    {
+        signInCheck = null;
+        await SignIn.Start();
+    }
+
+    private void Tick()
+    {
+        var recheck = ++ticks % 10 == 0;
+        if (recheck) { Refresh(); }
+        if (dirty || recheck || Runs.Current != null)
+        {
+            dirty = false;
+            StateHasChanged();
+        }
+    }
+
+    private void Refresh()
+    {
+        token = Schwab.Token();
+        runnerRunning = Runs.RunnerIsRunning();
+    }
+
+    private void AskToConfirm(string runType)
+    {
+        message = null;
+        confirming = runType;
+    }
+
+    private void Confirm()
+    {
+        var runType = confirming!;
+        confirming = null;
+        Start(runType);
+    }
+
+    private void Start(string runType)
+    {
+        confirming = null;
+        selected = null;
+        message = Runs.TryStart(runType) switch
+        {
+            StartResult.Started => null,
+            StartResult.AlreadyRunning => "A run is already in progress.",
+            StartResult.RunnerBusy => "The scheduled runner is running. Try again when it finishes.",
+            StartResult.TradingDisabled => "Trading is turned off in appsettings.json.",
+            _ => "Unknown run type."
+        };
+        Refresh();
+    }
+
+    private async Task CheckSignIn()
+    {
+        checkingSignIn = true;
+        signInCheck = null;
+        signInCheck = await Schwab.Check();
+        checkingSignIn = false;
+        token = Schwab.Token();
+    }
+
+    public static string Describe(string runType) => runType switch
+    {
+        RunTypes.DATA_COLLECT_RUN => "Collect data",
+        RunTypes.RUN_BOTH => "Collect and trade",
+        RunTypes.TRADE_RUN => "Trade only",
+        _ => runType
+    };
+
+    private static string Status(RunState run) => run.Outcome switch
+    {
+        null => run.CancelRequested ? "Stopping" : "Running",
+        RunOutcome.Succeeded => run.Errors > 0 ? "Finished with errors" : "Finished",
+        RunOutcome.Failed => "Failed",
+        RunOutcome.Cancelled => "Stopped",
+        RunOutcome.TimedOut => "Timed out",
+        _ => run.Outcome.ToString()!
+    };
+
+    private static string StatusCss(RunState run) => run.Outcome switch
+    {
+        null => "running",
+        RunOutcome.Succeeded when run.Errors == 0 => "ok-text",
+        RunOutcome.Cancelled => "muted",
+        _ => "err-text"
+    };
+
+    private static string Span(TimeSpan span) =>
+        span.TotalDays >= 1 ? $"{(int)span.TotalDays}d {span.Hours}h" :
+        span.TotalHours >= 1 ? $"{(int)span.TotalHours}h {span.Minutes}m" :
+        span.TotalMinutes >= 1 ? $"{(int)span.TotalMinutes}m {span.Seconds}s" : $"{Math.Max(0, span.Seconds)}s";
+
+    public void Dispose()
+    {
+        Runs.Changed -= OnChanged;
+        SignIn.Changed -= OnSignInChanged;
+        timer?.Dispose();
+    }
+}

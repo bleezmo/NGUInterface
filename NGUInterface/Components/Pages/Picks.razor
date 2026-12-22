@@ -1,0 +1,208 @@
+@page "/picks"
+@using NumbersGoUp.Utils
+@inject TickerPickEditor Editor
+
+<PageTitle>NGUI · Picks</PageTitle>
+
+<h1>Ticker picks</h1>
+<p class="muted picks-file">
+    @rows.Count picks in the TickerPicks table of <code>@Editor.DatabasePath</code>@if (saved is DateTime modified)
+    {
+        <text>, saved @modified.ToString("yyyy-MM-dd HH:mm")</text>
+    }. Changes apply from the runner's next run.
+</p>
+
+@if (error != null)
+{
+    <p class="notice" role="alert">@error</p>
+}
+@if (message != null)
+{
+    <p class="ok-text" role="status">@message</p>
+}
+
+<section class="actions">
+    <button class="secondary" disabled="@busy" @onclick="AskRefresh">Refresh from download</button>
+</section>
+
+@if (confirmRefresh)
+{
+    <div class="confirm">
+        <p>Replace all @rows.Count picks with the fund's latest holdings? Picks it doesn't include will be listed so you can add them back. The current list is saved as ticker_picks.previous.csv next to the database first.</p>
+        <button disabled="@busy" @onclick="Refresh">@(busy ? "Downloading…" : "Replace the picks")</button>
+        <button class="secondary" disabled="@busy" @onclick="() => confirmRefresh = false">Cancel</button>
+    </div>
+}
+
+@if (Editor.Missing.Count > 0)
+{
+    <section class="missing">
+        <h2>Not in the last refresh (@Editor.Missing.Count)</h2>
+        <p class="muted">Re-add puts a ticker in the add form: pick the ticker to insert it above, and it takes that ticker's score. Old scores are shown for reference.</p>
+        <ul class="missing-list">
+            @foreach (var m in Editor.Missing)
+            {
+                <li>
+                    <strong>@m.Symbol</strong> <span class="muted">@m.Score.ToString("0.####")</span>
+                    <button class="link" @onclick="() => ReAdd(m)">Re-add</button>
+                    <button class="link muted" title="Remove from this list" @onclick="() => Editor.DismissMissing(m.Symbol)">Dismiss</button>
+                </li>
+            }
+        </ul>
+        <button class="link" @onclick="() => Editor.DismissMissing()">Dismiss all</button>
+    </section>
+}
+
+<form class="filters add-pick" @onsubmit="Add" @onsubmit:preventDefault>
+    <label>Add ticker <input @ref="symbolInput" @bind="newSymbol" @bind:event="oninput" class="symbol" placeholder="Symbol" aria-label="Ticker to add" maxlength="10" /></label>
+    <label>
+        above
+        <select @bind="aboveSymbol" aria-label="Insert above">
+            @foreach (var r in rows)
+            {
+                <option @key="r.Symbol" value="@r.Symbol" selected="@(r.Symbol == aboveSymbol)">@r.Symbol (@r.Score.ToString("0.####"))</option>
+            }
+            <option @key="END" value="@END" selected="@(aboveSymbol == END)">the end (@(rows.Count > 0 ? rows[^1].Score.ToString("0.####") : "100"))</option>
+        </select>
+    </label>
+    <button type="submit" disabled="@(busy || string.IsNullOrWhiteSpace(newSymbol))">Add</button>
+    <span class="muted">Score: @NewScore</span>
+</form>
+
+<section class="filters">
+    <input type="search" @bind="filter" @bind:event="oninput" placeholder="Filter by ticker, sector or name" aria-label="Filter picks" />
+</section>
+
+<table class="history picks">
+    <thead>
+        <tr><th>#</th><th>Ticker</th><th class="num">Score</th><th>Sector</th><th>Name</th><th></th></tr>
+    </thead>
+    <tbody>
+        @foreach (var (r, i) in rows.Select((r, i) => (r, i)).Where(x => Matches(x.r)))
+        {
+            <tr class="@(r.Symbol == highlight ? "added" : "")">
+                <td class="muted">@(i + 1)</td>
+                <td><strong>@r.Symbol</strong></td>
+                <td class="num">@r.Score.ToString("0.####")</td>
+                <td>@r.Sector</td>
+                <td>@r.Name</td>
+                <td class="row-actions">
+                    <button class="link" title="Add a ticker above @r.Symbol, with its score" @onclick="() => AddAbove(r.Symbol)">Add above</button>
+                    <button class="link" title="Remove @r.Symbol from the picks" disabled="@busy" @onclick="() => Remove(r.Symbol)">Remove</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private const string END = "";
+    private List<TickerPickEntry> rows = new();
+    private string? error, message, filter, highlight;
+    private DateTime? saved;
+    private string newSymbol = string.Empty;
+    private string aboveSymbol = END;
+    private bool busy, confirmRefresh;
+    private ElementReference symbolInput;
+
+    private string NewScore
+    {
+        get
+        {
+            var above = rows.FirstOrDefault(r => r.Symbol == aboveSymbol);
+            return (above?.Score ?? (rows.Count > 0 ? rows[^1].Score : 100)).ToString("0.####");
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => await Reload();
+
+    private async Task Reload()
+    {
+        try
+        {
+            rows = await Editor.Load();
+            saved = await Editor.LastSaved();
+            if (aboveSymbol != END && !rows.Any(r => r.Symbol == aboveSymbol)) { aboveSymbol = END; }
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            rows = new();
+            error = $"Couldn't read the picks: {e.Message}";
+        }
+    }
+
+    private bool Matches(TickerPickEntry r) => string.IsNullOrWhiteSpace(filter)
+        || r.Symbol.Contains(filter, StringComparison.OrdinalIgnoreCase)
+        || r.Sector.Contains(filter, StringComparison.OrdinalIgnoreCase)
+        || r.Name.Contains(filter, StringComparison.OrdinalIgnoreCase);
+
+    private async Task AddAbove(string symbol)
+    {
+        aboveSymbol = symbol;
+        await symbolInput.FocusAsync();
+    }
+
+    private async Task ReAdd(TickerPickEntry missing)
+    {
+        newSymbol = missing.Symbol;
+        await symbolInput.FocusAsync();
+    }
+
+    private async Task Add()
+    {
+        await Do(async () =>
+        {
+            var row = await Editor.Add(newSymbol, aboveSymbol == END ? null : aboveSymbol);
+            message = $"Added {row.Symbol} with score {row.Score:0.####}.";
+            highlight = row.Symbol;
+            newSymbol = string.Empty;
+        });
+    }
+
+    private async Task Remove(string symbol)
+    {
+        await Do(async () =>
+        {
+            await Editor.Remove(symbol);
+            message = $"Removed {symbol}.";
+            highlight = null;
+        });
+    }
+
+    private void AskRefresh()
+    {
+        confirmRefresh = true;
+        message = error = null;
+    }
+
+    private async Task Refresh()
+    {
+        await Do(async () =>
+        {
+            var result = await Editor.Refresh();
+            confirmRefresh = false;
+            highlight = null;
+            message = $"Replaced the picks with {result.Count} from the fund download"
+                      + (result.Missing.Count > 0 ? $"; {result.Missing.Count} old picks aren't in it." : ".");
+        });
+    }
+
+    private async Task Do(Func<Task> action)
+    {
+        busy = true;
+        error = message = null;
+        try
+        {
+            await action();
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException or InvalidDataException or HttpRequestException or UnauthorizedAccessException or TaskCanceledException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            error = e.Message;
+        }
+        finally
+        {
+            busy = false;
+            await Reload();
+        }
+    }
+}

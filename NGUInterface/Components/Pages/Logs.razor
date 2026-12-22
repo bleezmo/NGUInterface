@@ -1,0 +1,104 @@
+@page "/logs"
+@implements IDisposable
+@inject LogFileReader Reader
+
+<PageTitle>NGUI · Logs</PageTitle>
+
+<h1>Logs</h1>
+
+<section class="filters">
+    <select @bind="source" @bind:after="SourceChanged" aria-label="Log source">
+        @foreach (var s in Reader.Sources)
+        {
+            <option value="@s">@s</option>
+        }
+    </select>
+    <select @bind="file" @bind:after="Load" aria-label="Log file">
+        @foreach (var f in files)
+        {
+            <option value="@f.Name">@f.LastWrite.ToString("ddd MMM d") · @f.Name (@Size(f.Size))</option>
+        }
+    </select>
+    <LevelSelect @bind-Value="minLevel" @bind-Value:after="Load" />
+    <input type="search" placeholder="Search" @bind="search" @bind:event="oninput" @bind:after="Load" aria-label="Search" />
+    <select @bind="max" @bind:after="Load" aria-label="Entries to show">
+        <option value="200">Last 200</option>
+        <option value="500">Last 500</option>
+        <option value="2000">Last 2,000</option>
+        <option value="100000">All</option>
+    </select>
+    <select @bind="output" @bind:after="Load" aria-label="Output">
+        <option value="@LogOutput.Application">Application only</option>
+        <option value="@LogOutput.AllButDatabase">All except database commands</option>
+        <option value="@LogOutput.Everything">Everything</option>
+    </select>
+    <label><input type="checkbox" @bind="follow" /> Follow</label>
+    <button class="secondary" @onclick="Reload">Refresh</button>
+</section>
+
+@if (files.Count == 0)
+{
+    <p class="muted">No log files in @(Reader.DirectoryOf(source) ?? "this source").</p>
+}
+else if (result != null)
+{
+    <p class="muted">
+        Newest first. @if (result.Matched > result.Entries.Count) { <span>Showing the last @result.Entries.Count of </span> }
+        @result.Matched matching entries (@result.Total in the file).
+    </p>
+    <LogTable Entries="@result.Entries.Reverse().ToList()" ShowDate="false" Empty="No entries match." />
+}
+
+@code {
+    private string source = "";
+    private IReadOnlyList<LogFile> files = Array.Empty<LogFile>();
+    private string file = "";
+    private LogLevel minLevel = LogLevel.Information;
+    private string search = "";
+    private int max = 500;
+    private bool follow;
+    private LogOutput output = LogOutput.Application;
+    private LogPage? result;
+    private Timer? timer;
+    private int loading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        source = Reader.Sources.FirstOrDefault() ?? "";
+        await SourceChanged();
+        // Follow: re-read the newest file every 5 seconds.
+        timer = new Timer(_ => InvokeAsync(async () => { if (follow) { await Reload(); StateHasChanged(); } }), null, 5000, 5000);
+    }
+
+    private async Task SourceChanged()
+    {
+        files = Reader.ListFiles(source);
+        file = files.FirstOrDefault()?.Name ?? "";
+        await Load();
+    }
+
+    private async Task Reload()
+    {
+        files = Reader.ListFiles(source);
+        if (files.All(f => f.Name != file)) { file = files.FirstOrDefault()?.Name ?? ""; }
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        if (string.IsNullOrEmpty(file)) { result = null; return; }
+        // Typing in the search box triggers loads quickly; keep only the latest.
+        var mine = Interlocked.Increment(ref loading);
+        var loaded = await Reader.Read(source, file, new LogQuery(minLevel, search, max, output));
+        if (mine == loading) { result = loaded; }
+    }
+
+    private static string Size(long bytes) => bytes switch
+    {
+        >= 1024 * 1024 => $"{bytes / 1024.0 / 1024.0:0.0} MB",
+        >= 1024 => $"{bytes / 1024.0:0} KB",
+        _ => $"{bytes} B"
+    };
+
+    public void Dispose() => timer?.Dispose();
+}

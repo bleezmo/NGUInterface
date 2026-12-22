@@ -1,0 +1,84 @@
+@typeparam TItem
+
+@* A table whose rows can be sorted by clicking a column header (again to reverse) and narrowed by a search. *@
+@{ var rows = Sorted().ToList(); }
+<div class="table-scroll">
+    <table class="history data-table">
+        <thead>
+            <tr>
+                @foreach (var column in Columns)
+                {
+                    var c = column;
+                    <th class="@(c.IsNumeric ? "num" : "")" aria-sort="@AriaSort(c)" title="@c.Title">
+                        <button class="sort @(c == sortBy ? "active" : "")" @onclick="() => Sort(c)">@c.Header@(c == sortBy ? (descending ? " ▼" : " ▲") : "")</button>
+                    </th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in rows)
+            {
+                <tr>
+                    @foreach (var column in Columns)
+                    {
+                        <td class="@(column.IsNumeric ? "num" : "")">@column.Text(item)</td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+@if (rows.Count == 0)
+{
+    <p class="muted">@(Items.Any() ? "No rows match the filter." : Empty)</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TItem> Items { get; set; } = Array.Empty<TItem>();
+    [Parameter, EditorRequired] public IReadOnlyList<TableColumn<TItem>> Columns { get; set; } = Array.Empty<TableColumn<TItem>>();
+    /// <summary>Rows whose text in any column contains this (ignoring case) are shown.</summary>
+    [Parameter] public string? Filter { get; set; }
+    /// <summary>The header of the column sorted by at first; numeric columns start largest first.</summary>
+    [Parameter] public string? InitialSort { get; set; }
+    [Parameter] public string Empty { get; set; } = "No rows.";
+
+    private TableColumn<TItem>? sortBy;
+    private bool descending;
+
+    protected override void OnParametersSet()
+    {
+        if (sortBy == null || !Columns.Contains(sortBy))
+        {
+            sortBy = Columns.FirstOrDefault(c => c.Header == InitialSort);
+            descending = sortBy?.IsNumeric ?? false;
+        }
+    }
+
+    private void Sort(TableColumn<TItem> column)
+    {
+        if (column == sortBy) { descending = !descending; }
+        else { sortBy = column; descending = column.IsNumeric; }
+    }
+
+    private string AriaSort(TableColumn<TItem> column) => column != sortBy ? "none" : descending ? "descending" : "ascending";
+
+    private IEnumerable<TItem> Sorted()
+    {
+        var rows = string.IsNullOrWhiteSpace(Filter)
+            ? Items
+            : Items.Where(item => Columns.Any(c => (c.Text(item) ?? "").Contains(Filter.Trim(), StringComparison.OrdinalIgnoreCase)));
+        if (sortBy == null) { return rows; }
+        var column = sortBy;
+        // Empty values always go last, whichever way the column is sorted.
+        if (column.Number != null)
+        {
+            var number = column.Number;
+            return descending
+                ? rows.OrderBy(r => number(r) is double v && double.IsFinite(v) ? 0 : 1).ThenByDescending(r => number(r) ?? 0)
+                : rows.OrderBy(r => number(r) is double v && double.IsFinite(v) ? 0 : 1).ThenBy(r => number(r) ?? 0);
+        }
+        return descending
+            ? rows.OrderBy(r => string.IsNullOrEmpty(column.Text(r)) ? 1 : 0).ThenByDescending(r => column.Text(r), StringComparer.OrdinalIgnoreCase)
+            : rows.OrderBy(r => string.IsNullOrEmpty(column.Text(r)) ? 1 : 0).ThenBy(r => column.Text(r), StringComparer.OrdinalIgnoreCase);
+    }
+}

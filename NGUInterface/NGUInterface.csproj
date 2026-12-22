@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- NumbersGoUp Interface (NGUI): local web app to view logs and run data collection/trading. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <!-- Same user-secrets store as the NumbersGoUp runner, for the Schwab app key, secret and account number. -->
+    <UserSecretsId>bf49bb50-78bb-4e99-af26-698370764219</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NGUInterface.Engine\NGUInterface.Engine.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Serilog.Extensions.Logging.File" Version="3.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="NGUInterface.Tests" />
+  </ItemGroup>
+
+</Project>

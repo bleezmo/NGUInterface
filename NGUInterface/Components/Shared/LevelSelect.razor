@@ -1,0 +1,12 @@
+<select @bind="Value" @bind:after="Changed" aria-label="Minimum level">
+    <option value="@LogLevel.Debug">All</option>
+    <option value="@LogLevel.Information">Info and above</option>
+    <option value="@LogLevel.Warning">Warnings and errors</option>
+    <option value="@LogLevel.Error">Errors only</option>
+</select>
+
+@code {
+    [Parameter] public LogLevel Value { get; set; }
+    [Parameter] public EventCallback<LogLevel> ValueChanged { get; set; }
+    private Task Changed() => ValueChanged.InvokeAsync(Value);
+}

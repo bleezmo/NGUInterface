@@ -1,0 +1,38 @@
+@* A list of log entries, oldest first. *@
+@if (Entries.Count == 0)
+{
+    <p class="muted">@Empty</p>
+}
+else
+{
+    <div class="log">
+        @foreach (var e in Entries)
+        {
+            <div class="entry @Css(e.Level)">
+                <span class="time" title="@e.Time.ToString("yyyy-MM-dd HH:mm:ss.fff zzz")">@e.Time.ToLocalTime().ToString(ShowDate ? "MM-dd HH:mm:ss" : "HH:mm:ss")</span>
+                <span class="level">@e.LevelCode</span>
+                <span class="message">
+                    @e.Message
+                    @if (e.Detail != null)
+                    {
+                        <details><summary>details</summary><pre>@e.Detail</pre></details>
+                    }
+                </span>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<LogEntry> Entries { get; set; } = Array.Empty<LogEntry>();
+    [Parameter] public string Empty { get; set; } = "No entries.";
+    [Parameter] public bool ShowDate { get; set; }
+
+    private static string Css(LogLevel level) => level switch
+    {
+        >= LogLevel.Error => "err",
+        LogLevel.Warning => "wrn",
+        LogLevel.Information => "inf",
+        _ => "dbg"
+    };
+}

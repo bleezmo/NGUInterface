@@ -1,0 +1,115 @@
+@page "/tickers"
+@using NumbersGoUp.Models
+@inject TickerTableReader Reader
+
+<PageTitle>NGUI · Tickers</PageTitle>
+
+<h1>Tickers</h1>
+
+<section class="filters">
+    <div class="segmented" role="group" aria-label="Table">
+        <button class="@(view == View.Tickers ? "selected" : "")" aria-pressed="@(view == View.Tickers ? "true" : "false")" @onclick="() => view = View.Tickers">Tickers (@(tables?.Tickers.Count ?? 0))</button>
+        <button class="@(view == View.Bank ? "selected" : "")" aria-pressed="@(view == View.Bank ? "true" : "false")" @onclick="() => view = View.Bank">Ticker bank (@(tables?.Bank.Count ?? 0))</button>
+    </div>
+    <input type="search" @bind="filter" @bind:event="oninput" placeholder="Filter by ticker or sector" aria-label="Filter tickers" />
+    <button class="secondary" disabled="@loading" @onclick="Load">@(loading ? "Loading…" : "Reload")</button>
+</section>
+
+@if (error != null)
+{
+    <p class="notice" role="alert">@error</p>
+}
+else if (tables != null)
+{
+    @if (view == View.Tickers)
+    {
+        <p class="muted table-note">
+            The stocks the trader ranks and trades, best performance first. Performance blends the pick score with the bank's
+            performance (PickWeight). Averages and deviations are of each stock's daily metrics; updated @CellFormat.Time(tables.Tickers.Max(t => t.LastCalculatedPerformance)).
+        </p>
+        <DataTable TItem="Ticker" Items="tables.Tickers" Columns="tickerColumns" Filter="@filter" InitialSort="Performance" Empty="No tickers yet: the runner adds them on its next run." />
+    }
+    else
+    {
+        <p class="muted table-note">
+            Fundamentals for every pick and held stock, refreshed from Schwab on each run; performance ranks them 0–100. Updated
+            @CellFormat.Time(tables.Bank.Max(t => t.LastCalculatedFinancials)).
+        </p>
+        <DataTable TItem="BankTicker" Items="tables.Bank" Columns="bankColumns" Filter="@filter" InitialSort="Performance" Empty="The ticker bank is empty: the runner fills it on its next run." />
+    }
+}
+
+@code {
+    private enum View { Tickers, Bank }
+    private View view = View.Tickers;
+    private TickerTables? tables;
+    private string? filter, error;
+    private bool loading;
+    private IReadOnlyList<TableColumn<Ticker>> tickerColumns = Array.Empty<TableColumn<Ticker>>();
+    private IReadOnlyList<TableColumn<BankTicker>> bankColumns = Array.Empty<TableColumn<BankTicker>>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        BuildColumns();
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            tables = await Reader.Load();
+        }
+        catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException or InvalidOperationException)
+        {
+            error = $"Couldn't read the database: {e.Message}";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private static string AvgSd(double avg, double sd) => $"{CellFormat.Decimal(avg)} ± {CellFormat.Decimal(sd)}";
+
+    // Built once, so a reload keeps the chosen sort; pick scores come from the latest load.
+    private void BuildColumns()
+    {
+        double? Pick(string symbol) => tables != null && tables.PickScores.TryGetValue(symbol, out var score) ? score : null;
+        tickerColumns = new[]
+        {
+            new TableColumn<Ticker>("Ticker", t => t.Symbol),
+            new TableColumn<Ticker>("Sector", t => t.Sector),
+            TableColumn<Ticker>.Num("Performance", t => t.PerformanceVector, v => CellFormat.Decimal(v), "What the trader ranks by"),
+            TableColumn<Ticker>.Num("Pick score", t => Pick(t.Symbol), v => v.ToString("0.####"), "From the TickerPicks list; blank when it isn't a pick"),
+            TableColumn<Ticker>.Num("Earnings", t => t.Earnings, CellFormat.Money),
+            TableColumn<Ticker>.Num("Div. yield", t => t.DividendYield, CellFormat.Percent),
+            new TableColumn<Ticker>("SMASMA", t => AvgSd(t.SMASMAAvg, t.SMASMAStDev), t => t.SMASMAAvg, "Average ± standard deviation"),
+            new TableColumn<Ticker>("SMA2SMA", t => AvgSd(t.SMA2SMAAvg, t.SMA2SMAStDev), t => t.SMA2SMAAvg, "Average ± standard deviation"),
+            new TableColumn<Ticker>("AlmaSMA", t => AvgSd(t.AlmaSmaAvg, t.AlmaSmaStDev), t => t.AlmaSmaAvg, "Average ± standard deviation"),
+            new TableColumn<Ticker>("Profit/loss", t => AvgSd(t.ProfitLossAvg, t.ProfitLossStDev), t => t.ProfitLossAvg, "Average ± standard deviation"),
+            new TableColumn<Ticker>("Week trend", t => AvgSd(t.WeekTrendAvg, t.WeekTrendStDev), t => t.WeekTrendAvg, "Average ± standard deviation"),
+            new TableColumn<Ticker>("Updated", t => CellFormat.Time(t.LastCalculatedPerformance)),
+        };
+        bankColumns = new[]
+        {
+            new TableColumn<BankTicker>("Ticker", t => t.Symbol),
+            new TableColumn<BankTicker>("Sector", t => t.Sector),
+            TableColumn<BankTicker>.Num("Performance", t => t.PerformanceVector, v => CellFormat.Decimal(v), "0–100, from the fundamentals and price trend"),
+            TableColumn<BankTicker>.Num("Pick score", t => Pick(t.Symbol), v => v.ToString("0.####"), "From the TickerPicks list; blank for held stocks that aren't picks"),
+            TableColumn<BankTicker>.Num("Market cap", t => t.MarketCap, CellFormat.Money),
+            TableColumn<BankTicker>.Num("Earnings", t => t.Earnings, CellFormat.Money),
+            TableColumn<BankTicker>.Num("EPS", t => t.EPS, v => CellFormat.Decimal(v)),
+            TableColumn<BankTicker>.Num("P/E", t => t.PERatio, v => CellFormat.Decimal(v)),
+            TableColumn<BankTicker>.Num("Growth %", t => t.Growth, v => CellFormat.Decimal(v)),
+            TableColumn<BankTicker>.Num("Debt/equity", t => t.DebtEquityRatio, v => CellFormat.Decimal(v)),
+            TableColumn<BankTicker>.Num("Current ratio", t => t.CurrentRatio, v => CellFormat.Decimal(v)),
+            TableColumn<BankTicker>.Num("Div. yield", t => t.DividendYield, CellFormat.Percent),
+            TableColumn<BankTicker>.Num("Price change", t => t.PriceChangeAvg, v => CellFormat.Decimal(v), "Average price change"),
+            TableColumn<BankTicker>.Num("Shares", t => t.Shares, CellFormat.Count),
+            new TableColumn<BankTicker>("Financials", t => CellFormat.Time(t.LastCalculatedFinancials)),
+        };
+    }
+}

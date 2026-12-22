@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="NGUInterface.Engine/NGUInterface.Engine.csproj" />
+  <Project Path="NGUInterface.Tests/NGUInterface.Tests.csproj" />
+  <Project Path="NGUInterface/NGUInterface.csproj" />
+</Solution>

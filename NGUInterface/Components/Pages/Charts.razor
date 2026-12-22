@@ -1,0 +1,330 @@
+@page "/charts"
+@implements IAsyncDisposable
+@inject StockChartReader Reader
+@inject IJSRuntime JS
+
+<PageTitle>NGUI · Charts</PageTitle>
+
+<h1>Charts</h1>
+
+<section class="filters">
+    <select @bind="symbol" @bind:after="Load" aria-label="Stock">
+        @foreach (var s in symbols)
+        {
+            <option value="@s">@s</option>
+        }
+    </select>
+    <div class="segmented" role="group" aria-label="Period">
+        @foreach (var (label, years) in Periods)
+        {
+            <button class="@(years == period ? "selected" : "")" aria-pressed="@(years == period ? "true" : "false")" @onclick="@(() => SetPeriod(years))">@label</button>
+        }
+    </div>
+    <div class="chart-toggles" role="group" aria-label="Charts to show">
+        @foreach (var (key, label) in ChartNames)
+        {
+            <button class="toggle @(IsHidden(key) ? "" : "selected")" aria-pressed="@(IsHidden(key) ? "false" : "true")" title="@(IsHidden(key) ? "Show" : "Hide") @label" @onclick="@(() => Toggle(key))">@label</button>
+        }
+    </div>
+</section>
+
+@if (error != null)
+{
+    <p class="notice">@error</p>
+}
+else if (symbols.Count == 0 && !loading)
+{
+    <p class="muted">No stocks in the database yet.</p>
+}
+else if (data != null && data.Dates.Length == 0)
+{
+    <p class="muted">No price history for @symbol in this period.</p>
+}
+
+<div class="viz-root @(loading ? "loading" : "")" @ref="root" hidden="@(data == null || data.Dates.Length == 0)">
+    <div class="chart-card" data-card="price" hidden="@IsHidden("price")">
+        <h2>Price</h2>
+        <p class="muted">Daily close, in dollars.</p>
+        <div class="chart" data-chart="price"><canvas class="base"></canvas><canvas class="overlay"></canvas></div>
+    </div>
+    <div class="chart-card" data-card="alma" hidden="@IsHidden("alma")">
+        <h2>AlmaSMA</h2>
+        <p class="muted">The smoothed price relative to its 120-day average, and the degree-4 trend fitted over the 120 days ending at each day.</p>
+        <div class="legend">
+            <span><i class="line s1"></i>AlmaSMA</span>
+            <span><i class="line s2"></i>Fitted trend</span>
+        </div>
+        <div class="chart" data-chart="alma"><canvas class="base"></canvas><canvas class="overlay"></canvas></div>
+    </div>
+    <div class="chart-card" data-card="coefficients" hidden="@IsHidden("coefficients")">
+        <h2>Legendre coefficients</h2>
+        <p class="muted">The shape of the last 120 days of AlmaSMA, one number per shape, in AlmaSMA points.</p>
+        <div class="legend">
+            <span><i class="line s1"></i>L0 level</span>
+            <span><i class="line s2"></i>L1 tilt</span>
+            <span><i class="line s3"></i>L2 bowl (+) / hump (−)</span>
+            <span><i class="line s4"></i>L3 S-shape</span>
+            <span><i class="line s5"></i>L4 W (+) / M (−)</span>
+        </div>
+        <div class="chart" data-chart="coefficients"><canvas class="base"></canvas><canvas class="overlay"></canvas></div>
+    </div>
+    <div class="chart-card" data-card="spectrum" hidden="@IsHidden("spectrum")">
+        <h2>Fourier spectrum</h2>
+        <p class="muted">How strong the cycles are in what the trend leaves over, for the 120 days ending at each day, grouped by cycle length (in AlmaSMA points). Hover for the 3 strongest single cycles and where the day is in each.</p>
+        <div class="legend band-toggles" role="group" aria-label="Cycle lengths to show">
+            @for (var b = 0; b < BandNames.Length; b++)
+            {
+                var band = b;
+                var off = hiddenBands.Contains(band);
+                <button class="legend-toggle @(off ? "off" : "")" data-band="@band" aria-pressed="@(off ? "false" : "true")" title="@(off ? "Show" : "Hide") @BandNames[band]" @onclick="@(() => ToggleBand(band))"><i class="line s@(band + 1)"></i>@BandNames[band]</button>
+            }
+        </div>
+        <div class="chart tall" data-chart="spectrum"><canvas class="base"></canvas><canvas class="overlay"></canvas></div>
+    </div>
+    <div class="chart-card" data-card="options" hidden="@IsHidden("options")">
+        <h2>Option spreads</h2>
+        <p class="muted">Bid/ask spread as a share of the midpoint, for the call and put at the strike nearest the stock price, from each day's snapshot (options expiring 6+ months out). Lower is more liquid.</p>
+        @if (data?.OptionsCollected != true)
+        {
+            <p class="muted">Option spreads haven't been collected into this database yet.</p>
+        }
+        else if (data.LatestOptions == null)
+        {
+            <p class="muted">No option spreads for @data.Symbol yet (it may have no options 6 months out).</p>
+        }
+        else
+        {
+            <div class="legend">
+                <span><i class="line s1"></i>ATM call</span>
+                <span><i class="line s2"></i>ATM put</span>
+            </div>
+        }
+        <div class="chart short" data-chart="options" hidden="@(data?.LatestOptions == null)"><canvas class="base"></canvas><canvas class="overlay"></canvas></div>
+    </div>
+    @if (data?.LatestOptions is OptionSnapshot snapshot)
+    {
+        <div class="chart-card" data-card="strikes" hidden="@IsHidden("strikes")">
+            <h2>Latest option snapshot</h2>
+            <p class="muted">@snapshot.Date: spread % at each strike for options expiring @snapshot.Expiration (@snapshot.DaysToExpiration days), with the stock price marked.</p>
+            <div class="legend">
+                <span><i class="line s1"></i>Calls</span>
+                <span><i class="line s2"></i>Puts</span>
+            </div>
+            <div class="chart" data-chart="strikes"><canvas class="base"></canvas><canvas class="overlay"></canvas></div>
+        </div>
+    }
+    <div class="chart-tooltip" role="status" hidden></div>
+</div>
+
+@if (data != null && data.Dates.Length > 0)
+{
+    <details class="table-view">
+        <summary>Data table (last 60 days)</summary>
+        <table>
+            <thead>
+                <tr><th>Date</th><th>Close</th><th>AlmaSMA</th><th>Fitted</th><th>L0</th><th>L1</th><th>L2</th><th>L3</th><th>L4</th><th>R²</th><th>Cycle 1</th><th>Cycle 2</th><th>Cycle 3</th><th>ATM call spread</th><th>ATM put spread</th></tr>
+            </thead>
+            <tbody>
+                @for (var i = data.Dates.Length - 1; i >= Math.Max(0, data.Dates.Length - 60); i--)
+                {
+                    <tr>
+                        <td>@data.Dates[i]</td>
+                        <td>@data.Close[i].ToString("0.00")</td>
+                        <td>@Num(data.AlmaSma[i])</td>
+                        <td>@Num(data.Fitted[i])</td>
+                        @for (var k = 0; k < data.Coefficients.Length; k++)
+                        {
+                            <td>@Num(data.Coefficients[k][i])</td>
+                        }
+                        <td>@(data.RSquared[i]?.ToString("0.00") ?? "–")</td>
+                        @for (var c = 0; c < data.CyclePeriods.Length; c++)
+                        {
+                            <td>@Cycle(data, c, i)</td>
+                        }
+                        <td>@Pct(data.AtmCallSpreadPercent?[i])</td>
+                        <td>@Pct(data.AtmPutSpreadPercent?[i])</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </details>
+}
+
+@if (data?.LatestOptions is OptionSnapshot latest)
+{
+    <details class="table-view">
+        <summary>Latest option snapshot table (@latest.Date, expiring @latest.Expiration)</summary>
+        <table>
+            <thead>
+                <tr><th>Strike</th><th>Call bid</th><th>Call ask</th><th>Call spread</th><th>Call OI</th><th>Put bid</th><th>Put ask</th><th>Put spread</th><th>Put OI</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var row in latest.Strikes)
+                {
+                    <tr>
+                        <td>@row.Strike.ToString("0.##")</td>
+                        <td>@(row.Call?.Bid.ToString("0.00") ?? "–")</td>
+                        <td>@(row.Call?.Ask.ToString("0.00") ?? "–")</td>
+                        <td>@Pct(row.Call?.SpreadPercent)</td>
+                        <td>@(row.Call?.OpenInterest.ToString("N0") ?? "–")</td>
+                        <td>@(row.Put?.Bid.ToString("0.00") ?? "–")</td>
+                        <td>@(row.Put?.Ask.ToString("0.00") ?? "–")</td>
+                        <td>@Pct(row.Put?.SpreadPercent)</td>
+                        <td>@(row.Put?.OpenInterest.ToString("N0") ?? "–")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </details>
+}
+
+@code {
+    private static readonly (string Label, int? Years)[] Periods = { ("1Y", 1), ("2Y", 2), ("5Y", 5), ("All", null) };
+    public static readonly (string Key, string Label)[] ChartNames =
+    {
+        ("price", "Price"), ("alma", "AlmaSMA"), ("coefficients", "Coefficients"), ("spectrum", "Fourier"),
+        ("options", "Option spreads"), ("strikes", "Option snapshot"),
+    };
+    // Charts the user has hidden; remembered in the browser (localStorage) between visits.
+    private HashSet<string> hidden = new();
+    private bool IsHidden(string key) => hidden.Contains(key);
+    // The Fourier chart's bands of cycle lengths, in the order (and colours) stockcharts.js draws them.
+    public static readonly string[] BandNames = { "60–120 day cycles", "30–59 day", "15–29 day", "8–14 day", "2–7 day" };
+    private HashSet<int> hiddenBands = new();
+
+    private async Task ToggleBand(int band)
+    {
+        if (!hiddenBands.Remove(band)) { hiddenBands.Add(band); }
+        try
+        {
+            var module = await Module();
+            var bands = hiddenBands.Order().ToArray();
+            // Cast to object: a bare array would be spread into separate arguments.
+            await module.InvokeVoidAsync("saveHiddenBands", (object)bands);
+            await module.InvokeVoidAsync("setHiddenBands", root, bands);
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    private async Task Toggle(string key)
+    {
+        if (!hidden.Remove(key)) { hidden.Add(key); }
+        try
+        {
+            var module = await Module();
+            // Cast to object: a bare string[] would be spread into separate arguments.
+            await module.InvokeVoidAsync("saveHidden", (object)hidden.ToArray());
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    private IReadOnlyList<string> symbols = Array.Empty<string>();
+    private string symbol = "";
+    private int? period = 2;
+    private StockChartData? data;
+    private bool loading = true;
+    private bool redraw;
+    private string? error;
+    private ElementReference root;
+    // One import of the chart script, shared by every caller (renders can overlap while one is awaiting JS).
+    private Task<IJSObjectReference>? moduleTask;
+    private Task<IJSObjectReference> Module() => moduleTask ??= JS.InvokeAsync<IJSObjectReference>("import", "./js/stockcharts.js").AsTask();
+    // The saved chart and band choices, loaded once after the first render; drawing waits for them.
+    private Task? preferences;
+    private CancellationTokenSource? loadCancellation;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            symbols = await Reader.Symbols();
+            symbol = symbols.Contains("MSFT") ? "MSFT" : symbols.FirstOrDefault() ?? "";
+            await Load();
+        }
+        catch (Exception e)
+        {
+            error = $"Couldn't read the database: {e.Message}";
+            loading = false;
+        }
+    }
+
+    private Task SetPeriod(int? years)
+    {
+        period = years;
+        return Load();
+    }
+
+    private async Task Load()
+    {
+        if (string.IsNullOrEmpty(symbol)) { loading = false; return; }
+        loadCancellation?.Cancel();
+        var cancellation = loadCancellation = new CancellationTokenSource();
+        // Keep the previous charts on screen, dimmed, while the new data loads.
+        loading = true;
+        error = null;
+        try
+        {
+            var from = period is int years ? DateTime.Today.AddYears(-years) : (DateTime?)null;
+            var loaded = await Task.Run(() => Reader.Load(symbol, from, cancellation.Token), cancellation.Token);
+            if (cancellation.IsCancellationRequested) { return; }
+            data = loaded ?? new StockChartData(symbol, Array.Empty<string>(), Array.Empty<double>(), Array.Empty<double?>(), Array.Empty<double?>(),
+                Enumerable.Range(0, 5).Select(_ => Array.Empty<double?>()).ToArray(), Array.Empty<double?>(), Array.Empty<double>(), Array.Empty<double[]?>(),
+                Empty3(), Empty3(), Empty3());
+            redraw = true;
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception e)
+        {
+            error = $"Couldn't load {symbol}: {e.Message}";
+        }
+        loading = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) { preferences = LoadPreferences(); }
+        if (preferences != null) { await preferences; }
+        if (!redraw || data == null || data.Dates.Length == 0) { return; }
+        redraw = false;
+        var module = await Module();
+        await module.InvokeVoidAsync("render", root, data, hiddenBands.Order().ToArray());
+    }
+
+    private async Task LoadPreferences()
+    {
+        try
+        {
+            var module = await Module();
+            var saved = await module.InvokeAsync<string[]?>("loadHidden");
+            var savedBands = await module.InvokeAsync<int[]?>("loadHiddenBands");
+            if (saved is { Length: > 0 }) { hidden = saved.Where(k => ChartNames.Any(c => c.Key == k)).ToHashSet(); }
+            if (savedBands is { Length: > 0 }) { hiddenBands = savedBands.Where(b => b >= 0 && b < BandNames.Length).ToHashSet(); }
+            if (saved is { Length: > 0 } || savedBands is { Length: > 0 }) { StateHasChanged(); }
+        }
+        catch (JSException) { }   // unreadable saved choices: show everything
+    }
+
+    private static double?[][] Empty3() => Enumerable.Range(0, 3).Select(_ => Array.Empty<double?>()).ToArray();
+    private static string Num(double? value) => value?.ToString("0.00") ?? "–";
+    /// <summary>"60d · size 15.4 · near trough (0.45)": length, size, and where the day falls in the cycle.</summary>
+    private static string Cycle(StockChartData d, int c, int i) =>
+        d.CyclePeriods[c][i] is double period ? $"{period:0.#}d · size {d.CycleAmplitudes[c][i]:0.0} · {Position(d.CyclePositions[c][i])}" : "–";
+
+    public static string Position(double? position) => position is not double p ? "–" : $"{(p < 0.125 || p >= 0.875 ? "near peak" : p < 0.375 ? "falling" : p < 0.625 ? "near trough" : "rising")} ({p:0.00})";
+
+    private static string Pct(double? value) => value is double v ? $"{v:0.0}%" : "–";
+
+    public async ValueTask DisposeAsync()
+    {
+        loadCancellation?.Cancel();
+        if (moduleTask is { IsCompletedSuccessfully: true } && moduleTask.Result is { } module)
+        {
+            try
+            {
+                await module.InvokeVoidAsync("dispose", root);
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException) { }
+        }
+    }
+}

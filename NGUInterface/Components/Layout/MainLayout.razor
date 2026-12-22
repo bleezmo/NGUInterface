@@ -1,0 +1,23 @@
+@inherits LayoutComponentBase
+
+<div class="shell">
+    <header class="topbar">
+        <span class="brand">NGUI <small>NumbersGoUp Interface</small></span>
+        <nav>
+            <NavLink href="" Match="NavLinkMatch.All">Run</NavLink>
+            <NavLink href="picks">Picks</NavLink>
+            <NavLink href="tickers">Tickers</NavLink>
+            <NavLink href="charts">Charts</NavLink>
+            <NavLink href="logs">Logs</NavLink>
+        </nav>
+    </header>
+    <main>
+        @Body
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
