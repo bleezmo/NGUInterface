@@ -53,6 +53,18 @@ namespace NumbersGoUp.Local
             await transaction.CommitAsync(cancellationToken);
         }
 
+        public async Task<int> SaveSectors(IReadOnlyDictionary<string, string> sectors, CancellationToken cancellationToken = default)
+        {
+            await using var context = Open();
+            var changed = new HashSet<string>();
+            string New(string symbol, string current) => sectors.TryGetValue(symbol, out var sector) && !string.IsNullOrWhiteSpace(sector) && Truncate(sector, 64) != current ? Truncate(sector, 64) : null;
+            foreach (var pick in await context.TickerPicks.ToListAsync(cancellationToken)) { if (New(pick.Symbol, pick.Sector) is { } sector) { pick.Sector = sector; changed.Add(pick.Symbol); } }
+            foreach (var ticker in await context.Tickers.ToListAsync(cancellationToken)) { if (New(ticker.Symbol, ticker.Sector) is { } sector) { ticker.Sector = sector; changed.Add(ticker.Symbol); } }
+            foreach (var ticker in await context.TickerBank.ToListAsync(cancellationToken)) { if (New(ticker.Symbol, ticker.Sector) is { } sector) { ticker.Sector = sector; changed.Add(ticker.Symbol); } }
+            await context.SaveChangesAsync(cancellationToken);
+            return changed.Count;
+        }
+
         public async Task<DateTime?> LastUpdatedUtc(CancellationToken cancellationToken = default)
         {
             await using var context = Open();

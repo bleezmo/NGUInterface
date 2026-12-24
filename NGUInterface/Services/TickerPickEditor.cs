@@ -103,7 +103,9 @@ namespace NGUInterface.Services
                 var service = new TickerPickDownloadService(_configuration, _httpClientFactory, _store, new LocalJobCancellation(cancellationToken), _loggerFactory.CreateLogger<TickerPickDownloadService>());
                 var after = await service.Refresh(force: true);
                 var symbols = after!.Select(r => r.Symbol).ToHashSet();
-                _missing = before.Where(r => !symbols.Contains(r.Symbol)).ToList();
+                // Most dropped picks are still in the fund, only too small to be picked, so their sector is known if they're added back.
+                _missing = before.Where(r => !symbols.Contains(r.Symbol))
+                                 .Select(r => service.FundSectors.TryGetValue(r.Symbol, out var sector) ? r with { Sector = sector } : r).ToList();
                 return new PickRefreshResult(after.Count, _missing);
             }
             finally { _lock.Release(); }

@@ -151,6 +151,18 @@ namespace NGUInterface.Tests
         }
 
         [Fact]
+        public async Task ADroppedPickStillInTheFund_GetsItsSector_WhenAddedBack()
+        {
+            _f.Http.Body = PicksFixture.Fund(("AAPL", "Tech", 300), ("NVDA", "Tech", 200), ("XOM", "Energy", 100), ("ADM", "Staples", 50));
+            // With three sectors, a SectorTotal of 2 adds no picks by sector: only AAPL and NVDA are picked.
+            await _f.Editor.Refresh();
+
+            Assert.Equal(new[] { new TickerPickEntry("MSFT", 100), new TickerPickEntry("ADM", 40, "Staples") }, _f.Editor.Missing);
+            Assert.Equal("Staples", (await _f.Editor.Add("ADM", null)).Sector);
+            Assert.Equal("Staples", (await _f.Editor.Load()).Single(p => p.Symbol == "ADM").Sector);
+        }
+
+        [Fact]
         public async Task AFailedRefresh_KeepsThePicks()
         {
             _f.Http.Body = "<html>unavailable</html>";
