@@ -16,6 +16,10 @@ Then open http://127.0.0.1:5280. It only listens on this machine (127.0.0.1), an
 - **Charts**: pick a stock and a period (1, 2, 5 years or all) for four charts on a shared date axis: price, AlmaSMA with its fitted degree-4 trend, the five Legendre coefficients, and the Fourier spectrum as five lines, the strength of each band of cycle lengths (60–120, 30–59, 15–29, 8–14, 2–7 days); the tooltip lists the three strongest cycles and says where each day is in those cycles (peak, falling, trough, rising). Below them, option spreads: the at-the-money call and put spread % over time, and the latest snapshot's spread % by strike. One crosshair and tooltip across the date charts, and tables of the last 60 days and the latest snapshot. Buttons next to the period choice hide or show each chart, and clicking a band in the Fourier legend hides or shows it; the browser remembers both. Fits and spectra are computed from the stored AlmaSMA with the runner's own code.
 - **Logs**: the scheduled runner's and NGUI's log files, with level, text and database-command filters. Newest entries first; *Follow* re-reads every 5 seconds.
 
+## Simulation results
+
+[Simulations/README.md](Simulations/README.md) records what has been simulated, how the live setup compares with index funds, and what was decided.
+
 ## How it relates to the NumbersGoUp runner
 
 - **No code dependency.** `NGUInterface.Engine` is a copy of `NumbersGoUpBase` (Services, Utils, Models, JsonModels) and the local runner pieces of `NumbersGoUp` (`Local/*`, `LocalTickerPick.cs`, `SchwabAccessTokenService.cs`, the SQLite migrations), taken on 2026-12-16. Copied files keep their original namespaces so they can be compared with the originals. NGUI-specific changes are marked "NGUInterface:" in comments:
