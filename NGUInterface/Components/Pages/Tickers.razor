@@ -43,6 +43,7 @@ else if (tables != null)
     private enum View { Tickers, Bank }
     private View view = View.Tickers;
     private TickerTables? tables;
+    private Dictionary<string, int> tickerRanks = new(), bankRanks = new();
     private string? filter, error;
     private bool loading;
     private IReadOnlyList<TableColumn<Ticker>> tickerColumns = Array.Empty<TableColumn<Ticker>>();
@@ -61,6 +62,8 @@ else if (tables != null)
         try
         {
             tables = await Reader.Load();
+            tickerRanks = Ranks(tables.Tickers.Select(t => t.Symbol));
+            bankRanks = Ranks(tables.Bank.Select(t => t.Symbol));
         }
         catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException or InvalidOperationException)
         {
@@ -72,6 +75,9 @@ else if (tables != null)
         }
     }
 
+    // The reader returns both tables best performance first, so a stock's rank is its place there, however the page is sorted.
+    private static Dictionary<string, int> Ranks(IEnumerable<string> symbols) => symbols.Select((symbol, i) => (symbol, i)).ToDictionary(x => x.symbol, x => x.i + 1);
+
     private static string AvgSd(double avg, double sd) => $"{CellFormat.Decimal(avg)} ± {CellFormat.Decimal(sd)}";
 
     // Built once, so a reload keeps the chosen sort; pick scores come from the latest load.
@@ -80,6 +86,7 @@ else if (tables != null)
         double? Pick(string symbol) => tables != null && tables.PickScores.TryGetValue(symbol, out var score) ? score : null;
         tickerColumns = new[]
         {
+            new TableColumn<Ticker>("Rank", t => tickerRanks[t.Symbol].ToString(), t => tickerRanks[t.Symbol], "Place by performance, 1 is best") { SmallestFirst = true },
             new TableColumn<Ticker>("Ticker", t => t.Symbol),
             new TableColumn<Ticker>("Sector", t => t.Sector),
             TableColumn<Ticker>.Num("Performance", t => t.PerformanceVector, v => CellFormat.Decimal(v), "What the trader ranks by"),
@@ -95,6 +102,7 @@ else if (tables != null)
         };
         bankColumns = new[]
         {
+            new TableColumn<BankTicker>("Rank", t => bankRanks[t.Symbol].ToString(), t => bankRanks[t.Symbol], "Place by the bank's performance, 1 is best") { SmallestFirst = true },
             new TableColumn<BankTicker>("Ticker", t => t.Symbol),
             new TableColumn<BankTicker>("Sector", t => t.Sector),
             TableColumn<BankTicker>.Num("Performance", t => t.PerformanceVector, v => CellFormat.Decimal(v), "0–100, from the fundamentals and price trend"),
@@ -107,7 +115,7 @@ else if (tables != null)
             TableColumn<BankTicker>.Num("Debt/equity", t => t.DebtEquityRatio, v => CellFormat.Decimal(v)),
             TableColumn<BankTicker>.Num("Current ratio", t => t.CurrentRatio, v => CellFormat.Decimal(v)),
             TableColumn<BankTicker>.Num("Div. yield", t => t.DividendYield, CellFormat.Percent),
-            TableColumn<BankTicker>.Num("Price change", t => t.PriceChangeAvg, v => CellFormat.Decimal(v), "Average price change"),
+            TableColumn<BankTicker>.Num("Price change", t => t.PriceChangeAvg, v => CellFormat.Decimal(v), "Long-term price trend compared with its ups and downs: higher is steadier growth, below 0 is falling, −10 means too little price history"),
             TableColumn<BankTicker>.Num("Shares", t => t.Shares, CellFormat.Count),
             new TableColumn<BankTicker>("Financials", t => CellFormat.Time(t.LastCalculatedFinancials)),
         };

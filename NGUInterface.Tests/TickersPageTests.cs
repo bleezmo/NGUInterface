@@ -63,14 +63,14 @@ namespace NGUInterface.Tests
             Seed();
             var page = Render<Tickers>();
 
-            page.WaitForAssertion(() => Assert.Equal(new[] { "NVDA", "MSFT", "XOM" }, Column(page, 0)));
-            Assert.Equal(new[] { "69.3385", "68.4079", "" }, Column(page, 3));
+            page.WaitForAssertion(() => Assert.Equal(new[] { "NVDA", "MSFT", "XOM" }, Column(page, 1)));
+            Assert.Equal(new[] { "69.3385", "68.4079", "" }, Column(page, 4));
             Assert.Contains("Tickers (3)", page.Markup);
             Assert.Contains("Ticker bank (2)", page.Markup);
             var msft = page.FindAll("table.data-table tbody tr")[1];
-            Assert.Equal("$142.0B", msft.Children[4].TextContent);
-            Assert.Equal("0.87%", msft.Children[5].TextContent);
-            Assert.Equal("5.48 ± 35.60", msft.Children[6].TextContent);
+            Assert.Equal("$142.0B", msft.Children[5].TextContent);
+            Assert.Equal("0.87%", msft.Children[6].TextContent);
+            Assert.Equal("5.48 ± 35.60", msft.Children[7].TextContent);
         }
 
         [Fact]
@@ -81,10 +81,10 @@ namespace NGUInterface.Tests
 
             page.FindAll(".segmented button").First(b => b.TextContent.StartsWith("Ticker bank")).Click();
 
-            page.WaitForAssertion(() => Assert.Equal(new[] { "NVDA", "MU" }, Column(page, 0)));
-            Assert.Equal(new[] { "$3.40T", "$911.7B" }, Column(page, 4));
-            Assert.Equal(new[] { "69.3385", "" }, Column(page, 3));
-            Assert.Equal(new[] { "24.06B", "1.13B" }, Column(page, 13));
+            page.WaitForAssertion(() => Assert.Equal(new[] { "NVDA", "MU" }, Column(page, 1)));
+            Assert.Equal(new[] { "$3.40T", "$911.7B" }, Column(page, 5));
+            Assert.Equal(new[] { "69.3385", "" }, Column(page, 4));
+            Assert.Equal(new[] { "24.06B", "1.13B" }, Column(page, 14));
         }
 
         [Fact]
@@ -92,18 +92,44 @@ namespace NGUInterface.Tests
         {
             Seed();
             var page = Render<Tickers>();
-            page.WaitForAssertion(() => Assert.Equal(3, Column(page, 0).Length));
+            page.WaitForAssertion(() => Assert.Equal(3, Column(page, 1).Length));
 
             Header(page, "Ticker").Click();
-            Assert.Equal(new[] { "MSFT", "NVDA", "XOM" }, Column(page, 0));
+            Assert.Equal(new[] { "MSFT", "NVDA", "XOM" }, Column(page, 1));
             Header(page, "Ticker").Click();
-            Assert.Equal(new[] { "XOM", "NVDA", "MSFT" }, Column(page, 0));
+            Assert.Equal(new[] { "XOM", "NVDA", "MSFT" }, Column(page, 1));
 
             // Numbers sort largest first, with blanks last either way.
             Header(page, "Pick score").Click();
-            Assert.Equal(new[] { "NVDA", "MSFT", "XOM" }, Column(page, 0));
+            Assert.Equal(new[] { "NVDA", "MSFT", "XOM" }, Column(page, 1));
             Header(page, "Pick score").Click();
-            Assert.Equal(new[] { "MSFT", "NVDA", "XOM" }, Column(page, 0));
+            Assert.Equal(new[] { "MSFT", "NVDA", "XOM" }, Column(page, 1));
+        }
+
+        [Fact]
+        public void TheRank_IsThePlaceByPerformance_HoweverTheTableIsSortedOrFiltered()
+        {
+            Seed();
+            var page = Render<Tickers>();
+
+            page.WaitForAssertion(() => Assert.Equal(new[] { "1", "2", "3" }, Column(page, 0)));
+            Assert.Equal(new[] { "Rank", "Ticker" }, page.FindAll("table.data-table th").Take(2).Select(th => th.TextContent.Trim()));
+
+            Header(page, "Ticker").Click(); // MSFT, NVDA, XOM
+            Assert.Equal(new[] { "2", "1", "3" }, Column(page, 0));
+
+            // Unlike the other numbers, the best rank comes first.
+            Header(page, "Rank").Click();
+            Assert.Equal(new[] { "1", "2", "3" }, Column(page, 0));
+            Header(page, "Rank").Click();
+            Assert.Equal(new[] { "3", "2", "1" }, Column(page, 0));
+
+            page.Find("input[type=search]").Input("energy");
+            Assert.Equal(new[] { "3" }, Column(page, 0));
+
+            page.Find("input[type=search]").Input("");
+            page.FindAll(".segmented button").First(b => b.TextContent.StartsWith("Ticker bank")).Click();
+            Assert.Equal(new[] { "1", "2" }, Column(page, 0));
         }
 
         [Fact]
@@ -111,11 +137,11 @@ namespace NGUInterface.Tests
         {
             Seed();
             var page = Render<Tickers>();
-            page.WaitForAssertion(() => Assert.Equal(3, Column(page, 0).Length));
+            page.WaitForAssertion(() => Assert.Equal(3, Column(page, 1).Length));
 
             page.Find("input[type=search]").Input("energy");
 
-            Assert.Equal(new[] { "XOM" }, Column(page, 0));
+            Assert.Equal(new[] { "XOM" }, Column(page, 1));
             page.Find("input[type=search]").Input("zzz");
             Assert.Contains("No rows match the filter.", page.Markup);
         }

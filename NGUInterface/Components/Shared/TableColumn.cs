@@ -21,6 +21,9 @@ namespace NGUInterface.Components.Shared
         /// <summary>Hover text for the header, explaining the column.</summary>
         public string? Title { get; }
         public bool IsNumeric => Number != null;
+        /// <summary>Sort smallest first on the first click, e.g. for a rank; other numeric columns start with the largest.</summary>
+        public bool SmallestFirst { get; init; }
+        public bool StartsDescending => IsNumeric && !SmallestFirst;
 
         public static TableColumn<TItem> Num(string header, Func<TItem, double?> value, Func<double, string> format, string? title = null) =>
             new(header, item => value(item) is double v ? format(v) : "", value, title);

@@ -38,7 +38,7 @@
     [Parameter, EditorRequired] public IReadOnlyList<TableColumn<TItem>> Columns { get; set; } = Array.Empty<TableColumn<TItem>>();
     /// <summary>Rows whose text in any column contains this (ignoring case) are shown.</summary>
     [Parameter] public string? Filter { get; set; }
-    /// <summary>The header of the column sorted by at first; numeric columns start largest first.</summary>
+    /// <summary>The header of the column sorted by at first; numeric columns start largest first, unless marked smallest first.</summary>
     [Parameter] public string? InitialSort { get; set; }
     [Parameter] public string Empty { get; set; } = "No rows.";
 
@@ -50,14 +50,14 @@
         if (sortBy == null || !Columns.Contains(sortBy))
         {
             sortBy = Columns.FirstOrDefault(c => c.Header == InitialSort);
-            descending = sortBy?.IsNumeric ?? false;
+            descending = sortBy?.StartsDescending ?? false;
         }
     }
 
     private void Sort(TableColumn<TItem> column)
     {
         if (column == sortBy) { descending = !descending; }
-        else { sortBy = column; descending = column.IsNumeric; }
+        else { sortBy = column; descending = column.StartsDescending; }
     }
 
     private string AriaSort(TableColumn<TItem> column) => column != sortBy ? "none" : descending ? "descending" : "ascending";
