@@ -161,6 +161,7 @@ namespace NumbersGoUp.Local
             services.AddDbContextFactory<SqliteStocksContext>(optionsBuilder => SqliteDatabase.Configure(optionsBuilder, _connectionString));
             services.AddSingleton<IStocksContextFactory, SqliteStocksContextFactory>();
             services.AddSingleton<PredicterService>();
+            services.AddSingleton<IOffListHoldingStore>(new SqliteOffListHoldingStore(_connectionString));
             services.AddSingleton<RebalancerService>();
             services.AddSingleton<ITickerPickStore>(new SqliteTickerPickStore(_connectionString));
             services.AddSingleton<ITickerPickProcessor, StoreTickerPickProcessor>();

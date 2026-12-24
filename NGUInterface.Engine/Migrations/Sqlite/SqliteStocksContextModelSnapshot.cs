@@ -377,6 +377,31 @@ namespace NumbersGoUp.Migrations.Sqlite
                     b.ToTable("HistoryBars");
                 });
 
+            modelBuilder.Entity("NumbersGoUp.Models.OffListHolding", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Days")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("LastDay")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Symbol")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Symbol")
+                        .IsUnique();
+
+                    b.ToTable("OffListHoldings");
+                });
+
             modelBuilder.Entity("NumbersGoUp.Models.OptionSpread", b =>
                 {
                     b.Property<long>("Id")

@@ -28,6 +28,9 @@ namespace NumbersGoUp.Local
         /// <summary>The ticker picks list (see SqliteTickerPickStore), which replaced ticker_picks.csv. Only in the local database.</summary>
         public virtual DbSet<StoredTickerPick> TickerPicks { get; set; }
 
+        /// <summary>How long holdings have been far down the ranking (see SqliteOffListHoldingStore). Only in the local database.</summary>
+        public virtual DbSet<OffListHolding> OffListHoldings { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -55,6 +58,11 @@ namespace NumbersGoUp.Local
                 entity.Property(e => e.Name).IsRequired().HasMaxLength(128);
                 entity.HasIndex(e => e.Symbol).IsUnique();
                 entity.HasIndex(e => e.SortOrder);
+            });
+            modelBuilder.Entity<OffListHolding>(entity =>
+            {
+                entity.Property(e => e.Symbol).IsRequired().HasMaxLength(10);
+                entity.HasIndex(e => e.Symbol).IsUnique();
             });
         }
     }
