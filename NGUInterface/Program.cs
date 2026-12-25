@@ -1,5 +1,6 @@
 using NGUInterface.Components;
 using NGUInterface.Services;
+using NumbersGoUpBase.Utils;
 
 // Run from the app folder so the settings and Logs folder are found however the app is started.
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
@@ -8,6 +9,8 @@ builder.WebHost.UseStaticWebAssets();
 
 // Schwab app key, secret and account number, shared with the runner. Loaded in every environment, like the runner.
 builder.Configuration.AddUserSecrets<Program>(optional: true);
+// Settings saved on the Projection page, shared with the runner.
+builder.Configuration.AddLiveSettings(builder.Configuration);
 
 var ngui = builder.Configuration.GetSection(NguiOptions.SECTION).Get<NguiOptions>() ?? new NguiOptions();
 // The file logger doesn't apply the Logging:LogLevel settings, so its levels are set here: the engine and NGUI at
@@ -35,6 +38,7 @@ builder.Services.AddSingleton<StockChartReader>();
 builder.Services.AddHttpClient();
 builder.Services.AddSingleton<TickerPickEditor>();
 builder.Services.AddSingleton<TickerTableReader>();
+builder.Services.AddSingleton<CashSetting>();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();

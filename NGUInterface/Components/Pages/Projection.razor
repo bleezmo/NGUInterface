@@ -1,0 +1,215 @@
+@page "/projection"
+@using System.Globalization
+@inject CashSetting Cash
+@inject Microsoft.Extensions.Options.IOptions<NguiOptions> Options
+
+<PageTitle>NGUI · Projection</PageTitle>
+
+<h1>Projection</h1>
+
+@if (!Options.Value.ShowProjection)
+{
+    <p class="muted">This page is turned off (NGUI:ShowProjection in appsettings.json).</p>
+    return;
+}
+
+<section class="filters">
+    <div class="segmented" role="group" aria-label="Past results to project from">
+        @foreach (var b in ProjectionBasis.All)
+        {
+            <button class="@(b == basis ? "selected" : "")" aria-pressed="@(b == basis ? "true" : "false")" @onclick="() => basis = b">@b.Name</button>
+        }
+    </div>
+    <label class="amount">Starting amount $ <input type="number" min="1" step="1000" value="@start.ToString(CultureInfo.InvariantCulture)" @onchange="SetStart" /></label>
+</section>
+
+<section class="cash-setting">
+    <label for="cash">Cash withheld <output for="cash">@percent%</output></label>
+    <input id="cash" type="range" min="0" max="@MaxPercent" step="1" value="@percent" @oninput="SetPercent" />
+    <button disabled="@(percent == savedPercent)" @onclick="Save">Save for live</button>
+    <p class="muted">Live is set to hold @savedPercent%. @Consequence()</p>
+    @if (message != null) { <p class="ok-text" role="status">@message</p> }
+    @if (error != null) { <p class="err-text" role="alert">@error</p> }
+</section>
+
+@{
+    var outcome = basis.At(percent / 100.0);
+    var end = basis.Project(outcome.Cash)[^1];
+}
+<section class="figures">
+    <div><span>Growth a year</span><strong>@Percent(outcome.Return)</strong></div>
+    <div><span>Volatility a year</span><strong>@Percent(outcome.Volatility)</strong></div>
+    <div><span>Worst drop in those years</span><strong>@Percent(outcome.WorstDrop)</strong></div>
+    <div><span>After @ProjectionBasis.Years years</span><strong>@Dollars(end.Middle)</strong><small>@Dollars(end.Low) to @Dollars(end.High)</small></div>
+</section>
+
+<div class="viz-root">
+    <div class="chart-card">
+        <h2>Projected growth over the next @ProjectionBasis.Years years</h2>
+        <p class="muted">The middle line grows at the yearly rate above. If swings stay as they were in those years, 9 in 10 outcomes fall between the low and high lines.</p>
+        <div class="projection" @onpointerleave="() => hovered = null">
+            <div class="y-axis">
+                @foreach (var tick in ticks)
+                {
+                    <span class="y-label" style="top:@Css(Y(tick))%">@Short(tick * start)</span>
+                }
+            </div>
+            <div class="plot">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="@ChartLabel(end)">
+                    @foreach (var tick in ticks)
+                    {
+                        <line class="grid" x1="0" x2="100" y1="@Css(Y(tick))" y2="@Css(Y(tick))" />
+                    }
+                    <path class="band" d="@BandPath()" />
+                    <path class="edge high" d="@LinePath(p => p.High)" />
+                    <path class="edge low" d="@LinePath(p => p.Low)" />
+                    <path class="middle" d="@LinePath(p => p.Middle)" />
+                    @if (hovered is int at) { <line class="crosshair" x1="@Css(X(at))" x2="@Css(X(at))" y1="0" y2="100" /> }
+                </svg>
+                @foreach (var (name, top) in EndLabels())
+                {
+                    <span class="end-label" style="top:@Css(top)%">@name</span>
+                }
+                @for (var i = 0; i <= ProjectionBasis.Years; i++)
+                {
+                    var year = i;
+                    <div class="hit" style="left:@Css(X(year) - 50.0 / ProjectionBasis.Years)%;width:@Css(100.0 / ProjectionBasis.Years)%" @onpointerenter="() => hovered = year"></div>
+                    <span class="x-label" style="left:@Css(X(year))%">@(year == 0 ? "Now" : FirstYear + year)</span>
+                }
+                @if (hovered is int h)
+                {
+                    var p = years[h];
+                    <div class="chart-tooltip" role="status" style="top:8px;@(h <= ProjectionBasis.Years / 2 ? $"left:calc({Css(X(h))}% + 12px)" : $"right:calc({Css(100 - X(h))}% + 12px)")">
+                        <div class="tt-head">@(h == 0 ? "Now" : $"{FirstYear + h} ({h} {(h == 1 ? "year" : "years")})")</div>
+                        <div class="tt-row"><strong>@Dollars(p.High)</strong><span class="tt-label">high</span></div>
+                        <div class="tt-row"><strong>@Dollars(p.Middle)</strong><span class="tt-label">projected</span></div>
+                        <div class="tt-row"><strong>@Dollars(p.Low)</strong><span class="tt-label">low</span></div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<p class="muted table-note projection-note">@basis.Note The projection leaves out deposits and withdrawals, and it can't tell which growth rate the next 10 years will really have, so treat the band as narrower than the true uncertainty.</p>
+
+<details class="table-view">
+    <summary>Data table</summary>
+    <table>
+        <thead><tr><th>Year</th><th>Low</th><th>Projected</th><th>High</th></tr></thead>
+        <tbody>
+            @foreach (var p in years)
+            {
+                <tr><td>@(p.Year == 0 ? "Now" : FirstYear + p.Year)</td><td>@Dollars(p.Low)</td><td>@Dollars(p.Middle)</td><td>@Dollars(p.High)</td></tr>
+            }
+        </tbody>
+    </table>
+</details>
+
+@code {
+    private static readonly int FirstYear = DateTime.Today.Year;
+    private static readonly int MaxPercent = (int)Math.Round(ProjectionBasis.All.Min(b => b.MaxCash) * 100);
+
+    private ProjectionBasis basis = ProjectionBasis.Simulation;
+    private double start = 10_000;
+    private int percent, savedPercent;
+    private int? hovered;
+    private string? message, error;
+
+    // Worked out once per redraw.
+    private IReadOnlyList<ProjectedYear> years = Array.Empty<ProjectedYear>(), curve = Array.Empty<ProjectedYear>();
+    private double[] ticks = Array.Empty<double>();
+    private double top = 1;
+
+    protected override void OnInitialized()
+    {
+        savedPercent = (int)Math.Round(Cash.Share * 100);
+        percent = Math.Min(savedPercent, MaxPercent);
+        Recalculate();
+    }
+
+    protected override bool ShouldRender()
+    {
+        Recalculate();
+        return true;
+    }
+
+    private void Recalculate()
+    {
+        years = basis.Project(percent / 100.0);
+        curve = basis.Project(percent / 100.0, 12);
+        // The scale is the one that fits no cash at all, whatever the slider says, so that moving it shows the lines shrink.
+        var highest = basis.Project(0)[^1].High * start;
+        var step = Math.Pow(10, Math.Floor(Math.Log10(highest / 4)));
+        step *= new[] { 1.0, 2, 2.5, 5, 10 }.First(m => highest / (step * m) <= 5);
+        var count = (int)Math.Ceiling(highest / step);
+        top = count * step / start;
+        ticks = Enumerable.Range(0, count + 1).Select(i => i * step / start).ToArray();
+    }
+
+    private void SetPercent(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var value)) { percent = Math.Clamp(value, 0, MaxPercent); }
+        message = error = null;
+    }
+
+    private void SetStart(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && value is >= 1 and <= 1e12) { start = value; }
+    }
+
+    private void Save()
+    {
+        message = error = null;
+        try
+        {
+            Cash.Save(percent / 100.0);
+            savedPercent = (int)Math.Round(Cash.Share * 100);
+            message = $"Saved. Live keeps {savedPercent}% as cash from the next run that trades.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            error = $"Couldn't save it, so live is still set to {savedPercent}%: {e.Message}";
+        }
+    }
+
+    private string Consequence()
+    {
+        if (percent == savedPercent) { return "Move the slider to try another percentage; nothing changes in live until you save."; }
+        if (percent < savedPercent) { return percent == 0 ? "Saving 0% lets the next run spend all of the cash on buys." : $"Saving {percent}% lets the next run spend the cash above that on buys."; }
+        var settings = Cash.Current;
+        return $"Saving {percent}% makes the next run pause buys until that much is cash. While it is more than {settings.SellWhenShortBy * 100:0.#} points short, " +
+               $"runs also sell some of every holding, up to {settings.DailyRate * 100:0.#}% of the account a day, which can mean tax on gains.";
+    }
+
+    private static double X(double year) => year / ProjectionBasis.Years * 100;
+    private double Y(double value) => (1 - value / top) * 100;
+    private static string Css(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+    private static string Percent(double share) => (share * 100).ToString("0.0") + "%";
+    private string Dollars(double multiple) => $"${multiple * start:N0}";
+
+    private static string Short(double v) => v switch
+    {
+        >= 1e9 => $"${v / 1e9:0.##}B",
+        >= 1e6 => $"${v / 1e6:0.##}M",
+        >= 1e3 => $"${v / 1e3:0.##}K",
+        _ => $"${v:0.##}",
+    };
+
+    private string LinePath(Func<ProjectedYear, double> value) => "M" + string.Join("L", curve.Select(p => $"{Css(X(p.Year))} {Css(Y(value(p)))}"));
+
+    private string BandPath() => LinePath(p => p.High) + "L" + string.Join("L", curve.Reverse().Select(p => $"{Css(X(p.Year))} {Css(Y(p.Low))}")) + "Z";
+
+    // The names at the right end of the lines, pushed apart when the lines end close together.
+    private IEnumerable<(string Name, double Top)> EndLabels()
+    {
+        const double apart = 5;
+        var end = years[^1];
+        var low = Math.Min(Y(end.Low), 100 - apart / 2);
+        var middle = Math.Min(Y(end.Middle), low - apart);
+        return new[] { ("High", Math.Min(Y(end.High), middle - apart)), ("Projected", middle), ("Low", low) };
+    }
+
+    private string ChartLabel(ProjectedYear end) =>
+        $"{Dollars(1)} growing for {ProjectionBasis.Years} years with {percent}% held as cash: {Dollars(end.Middle)} projected, between {Dollars(end.Low)} and {Dollars(end.High)}";
+}

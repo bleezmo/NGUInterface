@@ -62,6 +62,16 @@ Return by calendar year, from cash with no withdrawals:
 
 | Idea | Result | Live |
 |---|---|---|
+| Fixed 20% cash, plus more when growth beats 10% a year | Measured over 20 days it loses clearly; measured since the start it ties with fixed cash | Not used |
+| Cash that follows the account's own 20-day growth | Sells after falls and misses the rebound; 4 to 7 points a year behind a fixed 20% | Not used |
+| A large cash reserve for smoother growth | Every 10 points of cash costs about 2 points of return and takes about 3.5 off the worst drop; moving the share around does no better | Fixed share built 2026-12-24, off |
+| Cash reserve that is empty in a neutral market | Spent too early, so it protects less | Not used: half the maximum is kept at neutral |
+| Cash reserve that waits for a record high | The best reserve so far, but its timing could be luck and it failed on 1990–2014 | Built 2026-12-24, off |
+| Limiting or favouring sectors when picking stocks | None beat live; at most 3 a sector gives a smaller drop, but so does 3–5% cash | Not used |
+| Using one sector's move to predict another's | No reliable leads beyond a day; the next-day link costs more to trade than it earns | Not used |
+| Holding cash based on the three largest companies | Mostly repeats the market's own trend, and no earlier | Not used |
+| Holding cash based on M2, debt or company borrowing costs | None beat staying invested, or beat steady cash in every test | Not used |
+| Holding cash when the market is bearish and volatile | Predicts risk but not losses; steady cash did better | Not used |
 | Rounding small buys up to one share | No clear gain in any test, and often worse | Not used |
 | Shorter list: 25 stocks instead of 50 | With off-list selling, +1.3 points a year and a 3.2-point deeper drop than 50 stocks without it | **On** since 2026-12-24 |
 | Off-list selling: +0.01 a day to the sell signal past rank 100, small leftovers sold | Clears old holdings; the return gain is within luck | **On** since 2026-12-24 |
@@ -104,6 +114,414 @@ The usual tests:
 - **Results from before 2026-12-23 are less reliable.** Until then the simulator multiplied scores by a price trend that live doesn't use (the "performance override"), which raised returns by about 1.4 points. Entries that used it are marked *old scores*.
 
 ## Results log
+
+### 2026-12-24: fixed cash that rises when growth beats expectations
+
+The reverse of the next entry: always hold 20% cash, and more when the account grows faster than an expected 10% a year. Cash never goes under 20%. Two ways of measuring "faster":
+
+- **Last 20 days:** cash rises by the strength (in points) for each 0.1% a day that the 20-day average growth is above 0.04%.
+- **Since the start:** a line grows at 10% a year from the first day. A share of whatever the account has above that line is added to the 20%. It falls back when the account does.
+
+The simulator sold holdings once cash was over 5 points short, at most 10% of the account a day. 32 full runs, all without withdrawals.
+
+From cash, one run each:
+
+| Cash rule | Return | Worst drop | Volatility | Average cash | Return and drop without tax |
+|---|---|---|---|---|---|
+| **Live (1%)** | 18.9% | 35.3% | 22.7% | 1% | 19.5%, 35% |
+| Fixed 20% | 14.8% | 27.4% | 18.0% | 20% | 15.3%, 27% |
+| Fixed 40% | 11.0% | 21.4% | 13.7% | 39% | 11.5%, 21% |
+| 20 days, strength 5 | 10.9% | 31.3% | 16.8% | 25% | 12.4%, 29% |
+| 20 days, strength 10 | 8.9% | 31.0% | 16.2% | 30% | |
+| Since the start, half of the excess | 14.3% | 25.6% | 17.1% | 24% | |
+| Since the start, all of the excess | 13.8% | 25.3% | 16.5% | 28% | 14.2%, 22% |
+
+Tougher tests, average return and worst drop:
+
+| Cash rule | No Nvidia | Stocks removed (8 runs) | Changing over (14 runs) |
+|---|---|---|---|
+| **Live (1%)** | 16.7%, drop 34% | 17.0%, drop 35% | 20.7%, drop 36% |
+| Fixed 20% | 13.9%, drop 27% | 13.7%, drop 28% | 17.1%, drop 29% |
+| Fixed 40% | 10.3%, drop 21% | 10.1%, drop 22% | 12.9%, drop 22% |
+| 20 days, strength 5 | 10.0%, drop 28% | | |
+| Since the start, half of the excess | 13.2%, drop 26% | | |
+| Since the start, all of the excess | 12.4%, drop 24% | 12.6%, drop 26% | 14.6%, drop 26% |
+
+Return of "since the start, all of the excess" minus fixed cash with the same risk:
+
+| Test | Same worst drop | Same volatility |
+|---|---|---|
+| From cash | +0.3 | +0.3 |
+| No Nvidia | +0.4 | −0.2 |
+| Stocks removed | +0.3 (ahead in 4 of 8) | −0.1 (ahead in 3 of 8) |
+| Changing over | −0.3 (ahead in 6 of 14) | −0.3 (ahead in 6 of 14) |
+
+- **The 20-day version lost clearly.** It returned 4 to 6 points a year less than fixed cash with the same worst drop. It sells into rises that often carry on, which brings tax and missed growth, and it is back at only 20% when a fall comes.
+- **The version since the start ties with fixed cash.** It is a little ahead in some tests and a little behind in others, all within luck.
+- **It works like a cash percentage that grows with success.** It stayed at 20% until 2019, held 28% in early 2020 and 38% in late 2021, was back near 21% at the 2022 low, and ended at 46%. So it gets steadily more cautious after good years, and how much cash it holds depends on the day it started.
+- **Tax decides it.** With no tax, one run returned about 1.6 points a year more than fixed cash with the same worst drop, and 0.8 more with the same volatility. In the quick estimate on daily results, the untaxed lead was up to 1.7 points on live and about nothing on the S&P 500.
+- **Other versions did no better in the quick estimate:** averages of 60, 120 and 250 days, expected growth from 0% to 80%, and a 10% starting point.
+
+**Decision:** not used. A fixed percentage gives the same result and is simpler. The version since the start would be worth another look for an account that isn't taxed on its gains.
+
+### 2026-12-24: cash that follows the account's own growth
+
+Set an expected growth rate and a cash percentage: 10% a year, or 0.04% a day, and 20% cash. Average the account's daily growth over the last 20 days. Hold more cash when that is below 0.04%, in proportion to the shortfall, and less when it is above.
+
+"Strength" is how many points of cash are added for each 0.1% a day of missing growth. Cash was kept between 0% and 95%, and tax payments weren't counted as growth. The simulator sold holdings once cash was over 5 points short, at most 10% of the account a day. 32 full runs, all without withdrawals.
+
+From cash, one run each:
+
+| Cash rule | Return | Worst drop | Volatility | Average cash | Return without tax |
+|---|---|---|---|---|---|
+| **Live (1%)** | 18.9% | 35.3% | 22.7% | 1% | 19.5% |
+| Fixed 20% | 14.8% | 27.4% | 18.0% | 20% | 15.3% |
+| Fixed 40% | 11.0% | 21.4% | 13.7% | 39% | 11.5% |
+| Growth rule, strength 5 | 10.3% | 32.1% | 15.6% | 21% | |
+| Growth rule, strength 10 | 7.8% | 29.5% | 14.0% | 25% | 10.1% |
+| Growth rule, strength 20 | 6.5% | 27.1% | 12.3% | 35% | 8.7% |
+| Growth rule, strength 40 | 5.0% | 29.0% | 10.8% | 47% | |
+| Strength 10, selling at most 1% a day | 10.5% | 38.9% | 18.8% | 12% | |
+| 60-day average, strength 50 | 5.3% | 25.5% | 12.6% | 38% | |
+| 120-day average, strength 100 | 5.0% | 21.9% | 11.9% | 43% | 7.2% |
+| Strength 10, only pausing buys | 19.0% | 36.2% | 22.9% | 2% | |
+| Strength 40, only pausing buys | 19.9% | 35.9% | 23.2% | 0% | |
+
+Tougher tests, average return and worst drop:
+
+| Cash rule | No Nvidia | Stocks removed (4 runs) | Changing over (4 runs) |
+|---|---|---|---|
+| **Live (1%)** | 16.7%, drop 34% | 17.5%, drop 35% | 22.9%, drop 36% |
+| Fixed 20% | 13.9%, drop 27% | 14.1%, drop 29% | 18.7%, drop 28% |
+| Growth rule, strength 5 | 9.0%, drop 31% | 10.0%, drop 30% | 11.9%, drop 32% |
+
+A quicker estimate laid the rule (strength 10) over daily results instead of trading each stock. The first two pairs are after 30% tax on gains, the last two without tax or trading costs:
+
+| Measured on | Fixed 20%, taxed | Growth rule, taxed | Fixed 20%, untaxed | Growth rule, untaxed |
+|---|---|---|---|---|
+| Live's daily results | 14.4%, drop 30% | 11.0%, drop 31% | 14.8%, drop 29% | 15.2%, drop 27% |
+| S&P 500, 1990–2026 | 8.4%, drop 47% | 5.7%, drop 44% | 8.8%, drop 47% | 8.2%, drop 42% |
+| S&P 500, 2015–2026 | 10.3%, drop 28% | 8.0%, drop 23% | 10.6%, drop 28% | 11.2%, drop 18% |
+
+- **It lost to fixed cash in every full test.** With about the same average cash, it returned 4 to 7 points a year less than a fixed 20% and usually fell further.
+- **20 days of growth says little about the next 20.** On the S&P 500 since 1990, the fifth of days with the worst last 20 days were followed by the best next 20: about 19% a year, against 8% to 12% for the rest. Those days were also the most volatile, so the rule does cut risk, but it gives up the rebound. In 2020, strength 10 had 95% in cash on March 20, one trading day before the low.
+- **It trades far too much.** It sold about 5,000 to 22,000 times, against 285 for fixed cash, and paid two to six times the tax.
+- **Tax is only part of it.** Untaxed, the quick estimate has it level with fixed cash or slightly ahead for the same volatility. The full simulator still had it 5 points behind, because it sells every holding alike and then buys back slowly, and not always the same stocks.
+- **Growth wasn't smoother.** Volatility fell, but a straight line fitted worse (73% to 91%, against 96% for fixed cash), and the wait for a new high was longer (27 to 59 months, against 20).
+- **Only pausing buys never builds the cash.** With no selling, the cash was spent again whenever growth picked up. It averaged 0% to 4%, so it behaves like live. Its returns, 0.4 points below live's to 1.0 above, are within luck.
+- **Other versions did no better in the quick estimate:** averages from 5 to 250 days, expected growth from 0% to 30%, growth of the stocks alone, and moving the cash a step each day. That last one can get stuck, because an account in cash doesn't grow, so it always looks too slow and adds still more cash.
+
+**Decision:** not used, and not built into live. A fixed percentage does the same job for less.
+
+### 2026-12-24: the smoothest growth a cash reserve can give
+
+What reserve gives the steadiest growth, and how much growth is left? 806 rules for how much cash to hold were laid over live's daily results and the S&P 500 since 1990: fixed shares, and shares that move with the market's trend, its volatility, both, or how far it has fallen. The best were then run in the full simulator: 138 runs, all without withdrawals. The simulator sold holdings to fill the reserve once cash was 5 points short.
+
+"Off the line" is the typical distance from a straight line of steady compound growth. "Longest wait" is the longest time below an earlier high.
+
+From cash, one run each:
+
+| Cash held | Return | Worst drop | Volatility | Off the line | Longest wait | Worst 12 months | Return with interest on cash |
+|---|---|---|---|---|---|---|---|
+| **Live (1%)** | 18.9% | 35.3% | 22.7% | 11.4% | 23 months | −33.5% | 18.9% |
+| 20% | 14.8% | 27.4% | 18.0% | 9.0% | 20 months | −26.1% | 15.1% |
+| 30% | 13.1% | 24.6% | 15.9% | 8.1% | 20 months | −23.8% | 13.6% |
+| 40% | 11.0% | 21.4% | 13.7% | 7.1% | 20 months | −20.8% | 11.6% |
+| 50% | 9.1% | 18.8% | 11.6% | 6.0% | 21 months | −17.5% | 9.9% |
+| 60% | 7.3% | 15.2% | 9.2% | 5.0% | 22 months | −14.8% | 8.2% |
+| 70% | 5.9% | 11.6% | 7.0% | 3.9% | 23 months | −11.3% | 6.9% |
+| 20%, plus the record-high reserve of up to 20% | 13.7% | 28.0% | 17.1% | 9.2% | 20 months | −26.6% | 14.1% |
+| 40% to 95%: more when volatile or bearish | 7.6% | 15.8% | 9.2% | 4.7% | 26 months | −13.8% | 8.4% |
+
+These returns start in June 2015, once the money is invested, so live's is a little higher than in the other entries. The interest is Treasury bill rates after 30% tax.
+
+Tougher tests, average return and worst drop:
+
+| Cash held | Stocks removed (8 runs) | Changing over (14 runs) |
+|---|---|---|
+| **Live (1%)** | 17.0%, drop 35% | 20.7%, drop 36% |
+| 20% | 13.7%, drop 28% | 17.1%, drop 29% |
+| 40% | 10.1%, drop 22% | 12.9%, drop 22% |
+| 60% | 6.6%, drop 15% | 8.9%, drop 16% |
+| 20%, plus the record-high reserve | 12.3%, drop 27% | 16.1%, drop 28% |
+| 40% to 95%: more when volatile or bearish | 6.9%, drop 15% | 8.2%, drop 15% |
+
+The same on the S&P 500 itself, after 30% tax on gains, with interest on cash:
+
+| Cash held | 1990–2014 | 2015–2026 |
+|---|---|---|
+| None | 9.5%, drop 55% | 13.0%, drop 34% |
+| 20% | 8.1%, drop 47% | 10.7%, drop 28% |
+| 40% | 6.5%, drop 37% | 8.2%, drop 22% |
+| 60% | 5.0%, drop 27% | 6.0%, drop 15% |
+| 40% to 95%: more when volatile or bearish | 5.2%, drop 16% | 4.7%, drop 13% |
+
+- **Smoothness has a nearly fixed price.** Every 10 points of cash cost about 2 points of return a year and took about 3.5 points off the worst drop. No share stands out as a sweet spot.
+- **Cash makes growth flatter, not straighter.** It shrinks the swings and the growth together. How well a straight line fits hardly changed (95% to 96% from cash), and neither did the wait for a new high.
+- **Moving the percentage around didn't beat a fixed one.** Trend rules did worse. The best rule, with more cash when the market is volatile or bearish, matched fixed cash with the same worst drop: 0.25 points a year better in one test and level in the other.
+- **That rule helped in long declines.** On the S&P 500 from 1990 to 2014 it returned about the same as a fixed 60%, with a worst drop of 16% instead of 27%. Since 2015 it returned less than fixed cash.
+- **The record-high reserve didn't add to a fixed 20%.** With the same worst drop it returned 0.6 points a year less.
+- **Expect worse than these drops.** 2015 to 2025 had no long decline. On the S&P 500, the same shares of cash fell 1.6 to 1.8 times as far in 2000–02 or 2008.
+
+**Decision:** a fixed cash percentage is built into live as `FixedCash`, switched off and set to 20%. The share of cash is a choice about risk, not something the tests can settle.
+
+### 2026-12-24: a cash reserve that is empty at neutral
+
+The record-high reserve holds half its maximum when the market is neutral, and spends the rest as it turns bearish. Here it holds nothing at neutral: it is full only in a fully bullish market and spent by the time the trend turns. 54 runs, compared with the runs in the next entry, all without withdrawals.
+
+From cash, one run each:
+
+| Rule | At neutral | Average cash | Return | Worst drop | Return, no Nvidia | Worst drop, no Nvidia |
+|---|---|---|---|---|---|---|
+| **Live (no reserve)** | – | 1.6% | 18.5% | 35.3% | 16.3% | 34.2% |
+| Record high, up to 10% | 5% | 4.4% | 18.2% | 33.5% | 16.7% | 32.6% |
+| **Record high, up to 10%** | 0% | 3.2% | 18.3% | 35.2% | 16.1% | 33.6% |
+| Record high, up to 20% | 10% | 6.3% | 18.3% | 33.9% | 15.8% | 32.6% |
+| **Record high, up to 20%** | 0% | 4.6% | 18.4% | 33.9% | 16.0% | 33.3% |
+| Record high, up to 30% | 15% | 7.9% | 17.6% | 33.5% | 15.3% | 32.5% |
+| **Record high, up to 30%** | 0% | 5.5% | 17.8% | 34.6% | 15.5% | 34.4% |
+| Old reserve, up to 10% | 5% | 6.0% | 17.7% | 33.6% | 16.2% | 33.0% |
+| **Old reserve, up to 10%** | 0% | 3.7% | 17.8% | 35.1% | 16.3% | 34.4% |
+| Old reserve, up to 20% | 10% | 8.9% | 17.4% | 32.8% | 15.9% | 32.3% |
+| **Old reserve, up to 20%** | 0% | 5.4% | 17.1% | 34.5% | 15.7% | 34.4% |
+
+Tougher tests of the record-high rule, as the change from live in points a year, with the change in worst drop in brackets:
+
+| Test | Runs | Up to 10%, half at neutral | Up to 10%, 0% at neutral | Up to 20%, half at neutral | Up to 20%, 0% at neutral |
+|---|---|---|---|---|---|
+| Stocks removed | 8 | −0.3 (−0.8) | −0.2 (−0.4) | −0.6 (−1.9) | −0.3 (−0.7) |
+| Changing over | 14 | 0.0 (−1.4) | 0.0 (−0.1) | 0.0 (−1.9) | −0.2 (−0.8) |
+
+The record-high rule at up to 20% on the S&P 500 itself, after 30% tax on gains, with interest on cash:
+
+| At neutral | 1990–2014 | 2015–2026 |
+|---|---|---|
+| Always invested | 9.5%, drop 55% | 12.9%, drop 34% |
+| 10% | 8.2%, drop 56% | 11.8%, drop 29% |
+| **0%** | 8.6%, drop 56% | 11.8%, drop 31% |
+
+- **It protects less.** Its worst drop was 0.4 to 1.2 points deeper than with half held at neutral, which gives up half or more of the protection.
+- **The cash is spent too early.** In the 2022 fall the reserve of up to 20% was gone by February, while live's lowest point was in November. With half held at neutral there was still 8% in February and 3% in March.
+- **A smaller reserve does the same job better.** Up to 20% with nothing at neutral holds about as much cash on average as up to 10% with half at neutral. Its return was the same or 0.2 lower, and its worst drop 0.1 to 0.6 deeper.
+- **The timing is no better than chance.** The real dates beat 51% to 60% of other dates on return, against 60% to 75% with half held at neutral.
+
+**Decision:** keep half the maximum at neutral. The reserve is still switched off in live.
+
+### 2026-12-24: a cash reserve that waits for a record high
+
+The old cash reserve started building as soon as the market turned bullish, which can be in the middle of a rebound. This version waits: after a bearish trend, it stays empty until the S&P 500 sets its first record close with the market bullish again. Then it builds to full size over 200 market days. In a bearish trend its target only falls, so it is spent. 92 runs, all without withdrawals.
+
+From cash, one run each. The reserve fills only by pausing buys:
+
+| Rule | Average cash | Return | Worst drop | Return, no Nvidia | Worst drop, no Nvidia |
+|---|---|---|---|---|---|
+| **Live (no reserve)** | 1.6% | 18.5% | 35.3% | 16.3% | 34.2% |
+| Old reserve, up to 10% | 6.0% | 17.7% | 33.6% | 16.2% | 33.0% |
+| Old reserve, up to 20% | 8.9% | 17.4% | 32.8% | 15.9% | 32.3% |
+| Old reserve, up to 30% | 11.2% | 17.2% | 32.7% | 15.9% | 32.0% |
+| **Record high, up to 10%** | 4.4% | 18.2% | 33.5% | 16.7% | 32.6% |
+| **Record high, up to 20%** | 6.3% | 18.3% | 33.9% | 15.8% | 32.6% |
+| Record high, up to 30% | 7.9% | 17.6% | 33.5% | 15.3% | 32.5% |
+| Steady 5% cash | 6.3% | 17.7% | 33.6% | 15.8% | 32.6% |
+| Steady 10% cash | 11.0% | 16.7% | 31.6% | 15.1% | 30.8% |
+
+Tougher tests, as the change from live in points a year, with the change in worst drop in brackets:
+
+| Test | Runs | Record high, up to 10% | Record high, up to 20% | Steady 5% cash |
+|---|---|---|---|---|
+| Stocks removed | 8 | −0.3 (−0.8) | −0.6 (−1.9) | −0.8 (−1.6) |
+| Changing over | 14 | 0.0 (−1.4) | 0.0 (−1.9) | −0.8 (−1.8) |
+
+The same rules on the S&P 500 itself, after 30% tax on gains, with interest on cash:
+
+| Rule | 1990–2014 | 2015–2026 |
+|---|---|---|
+| **Always invested** | 9.5%, drop 55% | 12.9%, drop 34% |
+| Old reserve, up to 20% | 7.7%, drop 55% | 11.3%, drop 29% |
+| Record high, up to 20% | 8.2%, drop 56% | 11.8%, drop 29% |
+| The same average cash as the record-high rule, held all the time | 9.3%, drop 55% | 12.4%, drop 32% |
+
+- **It is the best reserve so far.** In the simulator it returned more than steady 5% cash in 40 of the 44 tougher comparisons (22 of 22 at 10%, 18 of 22 at 20%). At 20% the worst drop was about the same as with steady cash; at 10% it was about half a point deeper.
+- **It still costs a little.** It lowered the worst drop by about 1 to 2 points, for 0.0 to 0.6 points of return a year.
+- **The timing could be luck.** Moving the same cash to other dates did nearly as well: the real dates beat 55% to 75% of the others on return, and about half on worst drop. This used live's daily returns with the extra cash laid over them. The market only turned a handful of times in ten years.
+- **It failed before 2015.** From 1990 to 2014 it cost over a point a year and didn't reduce the worst drop, because the reserve was spent early in the long falls of 2000–02 and 2008. Every fall since 2015 was short, which suits a rule that buys on the way down.
+- **Selling to fill the reserve faster** did worse than pausing buys at every size, returning 14.4% to 16.9%.
+- The simulator pays no interest on cash, so every version that holds cash looks slightly worse than it would be.
+
+**Decision:** built into live, switched off. Live works out the records from Schwab's own S&P 500 prices, and its target matched the simulator's on every day checked, once there was enough history.
+
+Building it turned up a fault in live's market trend. Schwab stamps the same day's prices at different times for different stocks, and live counted each time as a separate day, so its averages covered too few real days. It now counts by date. Only the cash reserve uses this trend, and the simulator's data never had the problem.
+
+### 2026-12-24: using sectors to pick stocks
+
+The live rules lean on Technology: on average 8.6 of the 25 stocks, and at times up to 66% of the money invested. Materials, Utilities and Real Estate are almost never chosen. Would picking by sector do better? 104 runs, all without withdrawals.
+
+- **Stock limit:** at most a set number of the 25 from one sector.
+- **Money limit:** at most a set share of the targets in one sector.
+- **Variety:** mark a stock down for moving like the stocks already chosen over the past year.
+- **Strong sectors:** raise the scores of the past year's best sectors by up to 5 or 10 points, and lower the worst by the same.
+- **Size within its sector:** score a company's size against the largest in its sector, not the largest in the fund.
+
+From cash, one run each (without withdrawals, repeat runs differ by hundredths of a point):
+
+| Rule | Return | Worst drop | Return, no Nvidia | Worst drop, no Nvidia |
+|---|---|---|---|---|
+| **Live** | 18.5% | 35.3% | 16.3% | 34.2% |
+| At most 2 stocks a sector | 15.7% | 33.1% | 15.4% | 33.4% |
+| At most 3 stocks | 18.4% | 34.2% | 16.3% | 32.9% |
+| At most 4 stocks | 18.1% | 34.1% | 15.9% | 33.1% |
+| At most 6 stocks | 18.3% | 34.9% | 16.2% | 34.0% |
+| At most 25% of the targets | 17.6% | 34.3% | 16.3% | 33.6% |
+| At most 35% of the targets | 18.1% | 34.7% | 16.6% | 34.0% |
+| Variety, three strengths | 17.7–18.4% | 34.9–35.2% | 15.5–16.2% | 33.8–34.1% |
+| Strong sectors, two strengths | 17.8% | 35.1–35.3% | 15.5–15.7% | 34.0–34.4% |
+| Weak sectors instead | 18.2% | 34.8% | 16.0% | 33.1% |
+| Size within its sector, half weight | 15.2% | 29.7% | 13.6% | 29.8% |
+| Size within its sector, full weight | 13.0% | 31.3% | 12.7% | 31.4% |
+
+The two most promising rules in the tougher tests, as the change from live in points a year, with the change in worst drop in brackets:
+
+| Test | Runs | At most 3 stocks | At most 35% of the targets |
+|---|---|---|---|
+| Stocks removed | 8 | −0.8 (−1.1), ahead in 0 | −0.3 (−0.4), ahead in 3 |
+| Changing over | 14 | −0.9 (−1.7), ahead in 1 | −0.8 (−0.2), ahead in 0 |
+
+- **No rule beat live overall.** The money limit was 0.3 points ahead without Nvidia, but behind in every other test. The best, at most 3 stocks a sector, matched it from cash but lost nearly a point a year in the tougher tests, in exchange for a worst drop 1 to 2 points smaller.
+- **A little cash does the same job.** Keeping 3% to 5% in cash gives about the same smaller drop. It returned about 0.4 points less than the 3-stock limit from cash, 0.3 more with stocks removed, and the same when changing over.
+- **The limit's effect is partly about sectors.** With sector labels shuffled between stocks (5 versions, with and without Nvidia), the drop changed by −0.7 to +0.3 points, against −1.1 and −1.3 with the real ones.
+- **Judging size within a sector hurt most,** because it moves money from the giants to smaller companies.
+- **This period favours no limit.** Technology led nearly all of 2015 to 2025. These tests can't show what a limit would save if Technology fell for years.
+
+**Decision:** not added to live.
+
+### 2026-12-24: does one sector lead another?
+
+Which sectors move together, and does a move in one come before a move in another? Eleven sectors, built from each month's ITOT list with every stock counted equally, January 2015 to May 2026.
+
+**Moving together.** Monthly correlation, where 1 means always together and 0 means unrelated:
+
+| Closest | | Least related | |
+|---|---|---|---|
+| Industrials and Financials | 0.88 | Utilities and Energy | 0.21 |
+| Industrials and Materials | 0.87 | Consumer Staples and Energy | 0.28 |
+| Industrials and Consumer Discretionary | 0.86 | Utilities and Technology | 0.29 |
+| Consumer Discretionary and Financials | 0.84 | Utilities and Financials | 0.30 |
+| Technology and Consumer Discretionary | 0.83 | Utilities and Health Care | 0.32 |
+
+**Leading.** One sector's move against the market, compared with another's later move. About 5 of the 110 pairs look like a link by luck alone, and up to 11 or 12 isn't unusual:
+
+| Past move | Next move | Pairs linked | Without February–June 2020 |
+|---|---|---|---|
+| 1 day | 1 day | **24** | 8 |
+| 5 days | 5 days | 9 | 7 |
+| 5 days | 21 days | 6 | 3 |
+| 21 days | 21 days | 5 | 5 |
+| 63 days | 21 days | 4 | 9 |
+| 63 days | 63 days | 5 | 4 |
+| 126 days | 63 days | 5 | 3 |
+
+**Acting on it.** Hold the three sectors expected to do best, learning only from earlier data. January 2018 to May 2026, no tax, 0.05% cost a trade:
+
+| Rule | Return | Worst drop |
+|---|---|---|
+| **All sectors equally** | 10.2% | 38% |
+| Three random sectors each month | 9.1% typical (4.3–13.5%) | 38% |
+| Sector leads, updated monthly (eight versions) | 4.8–9.9% | 37–46% |
+| Next-day leads, traded daily | -1.8% to 0.0% | 44–45% |
+| Next-day leads with no trading cost | 16.8–19.0% | 36–37% |
+| Three strongest sectors of the past year | 12.1% | 38% |
+
+- **Beyond a day, there are no reliable leads.** The number of links is what luck gives, and the pairs linked in the first half of the period were mostly not linked in the second.
+- **The next-day link is tiny and costs too much to use.** Most of it comes from spring 2020, and a trading cost of 0.05% removes the whole gain. The no-cost figure also assumes trading at the same closing price that gives the signal.
+- **No sector clearly predicted the whole market either.** Energy came closest: weak energy was followed by stronger markets, only just beyond luck for one of twelve signals tried.
+- Weighting stocks by company size gave the same conclusions, though three of its eight monthly versions roughly matched holding all sectors equally.
+
+**Decision:** not added to live.
+
+### 2026-12-24: the three largest companies as an early signal
+
+Do the trend and volatility of the three largest companies show where the whole market is heading? Each January's three came from the ITOT fund's holdings at that time, for example Apple, Exxon and Microsoft in 2015, and Apple, Nvidia and Microsoft in 2025. "Bearish" and "volatile" are measured as in the volatility test below. February 2015 to May 2026.
+
+What the S&P 500 did over the next 60 trading days:
+
+| Three largest companies | Share of days | Return | Chance of a 10%+ fall |
+|---|---|---|---|
+| All days | 100% | 2.8% | 14% |
+| Bullish and calm | 45% | 3.0% | 7% |
+| Bullish and volatile | 31% | 2.6% | 18% |
+| Bearish and calm | 7% | 2.4% | 4% |
+| **Bearish and volatile** | 16% | 3.1% | **30%** |
+| Bearish while the S&P 500 is still bullish | 6% | 2.2% | 8% |
+
+Acting on it a day later, estimated on daily results without withdrawals, after 30% tax on gains. The last column holds the same average cash all the time:
+
+| Half in cash when | S&P 500 | Live setup | Live setup, steady cash |
+|---|---|---|---|
+| **Never (always invested)** | 13.5%, drop 34% | 18.5%, drop 35% | |
+| Three largest are bearish | 9.4%, drop 34% | 13.8%, drop 35% | 16.6%, drop 32% |
+| Three largest are bearish and volatile | 10.7%, drop 34% | 16.0%, drop 38% | 17.4%, drop 34% |
+| Three largest are volatile | 8.2%, drop 21% | 12.2%, drop 29% | 14.2%, drop 28% |
+| Three largest are bearish, S&P 500 still bullish | 11.1%, drop 34% | 15.0%, drop 39% | 18.2%, drop 35% |
+
+- **It repeats the market's own signal.** The three largest and the S&P 500 had the same trend on 87% of days.
+- **It isn't early.** Around the five biggest falls, the three largest turned bearish sooner than the S&P 500 in 2015 and 2025, later in 2018 and 2022, and not before the low in 2020.
+- **The three largest aren't special.** A quarter of 200 random trios from the top 100 linked "bearish" to large falls as strongly.
+- **Without tax it looks better, but not proven.** On the live setup, half in cash when the three are bearish and volatile returned 18.5% with a 30% drop, against 17.4% and 33% for steady cash. On the S&P 500 it made almost no difference (12.9% and 34%, against 12.7% and 32%). About 1 in 10 randomly shifted versions of the signal returned as much on the live setup.
+
+**Decision:** not added to live.
+
+### 2026-12-24: money supply, debt and company borrowing costs
+
+Do M2 (cash and bank deposits), debt compared with M2, or related figures warn of market falls? Ten figures from the St. Louis Fed's FRED database, tested against the S&P 500 from 1988 to 2026. Each was used only from when it would have been published, but with today's revised values.
+
+Rules that hold half in cash while a figure looks bad, against holding the same average cash all the time. After 30% tax on gains, without withdrawals:
+
+| Half in cash when | S&P 500, 1990–2014 | Steady cash | S&P 500, 2015–2026 | Steady cash | Live setup, 2015–2025 | Steady cash |
+|---|---|---|---|---|---|---|
+| **Never (always invested)** | 9.5%, drop 55% | | 12.9%, drop 34% | | 18.5%, drop 35% | |
+| M2 growth is below its 5-year norm | 5.9%, drop 63% | 7.8%, drop 45% | 9.0%, drop 34% | 9.7%, drop 25% | 12.0%, drop 36% | 12.8%, drop 26% |
+| M2 growth is slowing | 6.1%, drop 49% | 7.8%, drop 45% | 11.4%, drop 34% | 10.3%, drop 28% | 15.2%, drop 30% | 14.3%, drop 28% |
+| Debt / M2 is above its 5-year norm | 7.8%, drop 32% | 6.8%, drop 39% | 9.6%, drop 34% | 11.1%, drop 29% | 13.0%, drop 35% | 16.6%, drop 32% |
+| M2 / stock value is in its lowest fifth | 6.8%, drop 42% | 7.0%, drop 41% | 8.4%, drop 18% | 8.4%, drop 22% | 11.4%, drop 27% | 11.8%, drop 24% |
+| Risky companies' extra interest is above its 5-year norm | 7.5%, drop 37% | 7.7%, drop 45% | 10.0%, drop 35% | 11.9%, drop 31% | 15.0%, drop 30% | 16.3%, drop 32% |
+
+- **None beat staying invested,** and none beat steady cash in all three tests. Debt compared with M2 did in 1990–2014, then failed after 2015.
+- **M2 compared with the value of stocks came closest.** In its lowest fifth of months, the S&P 500 returned 1.6% over the next year on average, and 45% of the time fell 15% or more. That comes mostly from 1998–2002 and 2007–08. It has been in that range since April 2024, while the S&P 500 rose 41%.
+- **There is little to learn from.** 38 years hold only a few separate market cycles, and most of the links are within the range of luck.
+- The debt figure includes loans as well as bonds. These are estimates applied to finished daily results, not runs of the trader itself.
+
+**Decision:** not added to live.
+
+### 2026-12-24: volatility combined with the market trend
+
+Does high volatility in a bearish market warn of a fall, and is it worth holding cash then? "Bearish" is the app's own trend (40-day average below the 120-day). "Volatile" means the past 20 days were more volatile than the past year's median. In the first table, the 2015 columns use the app's stocks and end in May 2026, where prices for 122 of them stop. The S&P 500 columns in the second table use the index's own trend and volatility.
+
+What the S&P 500 did over the next 60 trading days:
+
+| Market | Return, 1990–2014 | Return, 2015–May 2026 | Chance of a 10%+ fall, 1990–2014 | 2015–May 2026 |
+|---|---|---|---|---|
+| Bullish and calm | 1.7% | 2.2% | 8% | 7% |
+| Bullish and volatile | 2.6% | 2.6% | 9% | 12% |
+| Bearish and calm | 2.9% | 5.6% | 19% | 4% |
+| **Bearish and volatile** | 1.3% | 3.5% | **29%** | **33%** |
+
+Acting on it a day later, estimated on daily results without withdrawals, after 30% tax on gains:
+
+| Rule | S&P 500, 1990–2014 | S&P 500, 2015–2026 | Live setup | Live setup, no tax on these sales |
+|---|---|---|---|---|
+| **Always invested** | 9.5%, drop 55% | 12.9%, drop 34% | 18.5%, drop 35% | 18.5%, drop 35% |
+| Half in cash when bearish and volatile | 7.6%, drop 46% | 7.5%, drop 33% | 14.5%, drop 40% | 17.3%, drop 33% |
+| All in cash when bearish and volatile | 7.2%, drop 45% | 4.1%, drop 34% | 12.5%, drop 37% | 15.4%, drop 33% |
+| Half in cash when bearish | 7.4%, drop 39% | 7.9%, drop 33% | 14.0%, drop 31% | 16.8%, drop 28% |
+| Half in cash when volatile | 5.4%, drop 44% | 6.4%, drop 20% | 11.7%, drop 31% | 15.7%, drop 28% |
+| The same average cash (9–12%), held all the time | 8.9%, drop 52% | 12.0%, drop 32% | 16.7%, drop 32% | 16.9%, drop 33% |
+
+- **It warns of risk, not of losses.** Large falls were about four times as likely as in calm bullish markets, but returns were still positive on average, because rebounds start in the same conditions.
+- **Acting on it cost more than it saved.** Selling triggers tax, and the rule missed rebounds such as 2020's. Holding the same average amount of cash all the time did better on the live setup, in both return and worst drop.
+- **Other settings didn't rescue it.** 18 nearby combinations returned 11.9% to 14.8% a year on the live setup.
+- These are estimates applied to finished daily results, not runs of the trader itself.
+
+**Decision:** not added to live.
 
 ### 2026-12-24: rounding small buys up to one share
 

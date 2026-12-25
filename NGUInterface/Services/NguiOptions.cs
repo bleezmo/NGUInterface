@@ -17,6 +17,9 @@ namespace NGUInterface.Services
         /// </summary>
         public string RunnerProcessName { get; set; } = "NumbersGoUp";
 
+        /// <summary>Show the Projection page, which can also change how much cash live holds. Off by default.</summary>
+        public bool ShowProjection { get; set; }
+
         /// <summary>Entries kept in memory for the run in progress.</summary>
         public int MaxLiveEntries { get; set; } = 5000;
 
