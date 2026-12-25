@@ -21,7 +21,7 @@ namespace NGUInterface.Tests
 
         public TickersPageTests()
         {
-            _connectionString = $"Data Source={Path.Combine(_dir, "stocks.db")}";
+            _connectionString = $"Data Source={Path.Combine(_dir, "stocks.db")};Pooling=False";
             SqliteDatabase.Initialize(_connectionString, NullLogger.Instance, CancellationToken.None).GetAwaiter().GetResult();
             var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:sqlite"] = _connectionString }).Build();
             Services.AddSingleton(new TickerTableReader(config));
@@ -30,7 +30,6 @@ namespace NGUInterface.Tests
         protected override void Dispose(bool disposing)
         {
             base.Dispose(disposing);
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             Directory.Delete(_dir, true);
         }
 

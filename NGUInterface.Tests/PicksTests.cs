@@ -24,7 +24,7 @@ namespace NGUInterface.Tests
 
         public PicksFixture(string picks)
         {
-            var connectionString = $"Data Source={Path.Combine(_dir, "stocks.db")}";
+            var connectionString = $"Data Source={Path.Combine(_dir, "stocks.db")};Pooling=False";
             SqliteDatabase.Initialize(connectionString, NullLogger.Instance, CancellationToken.None).GetAwaiter().GetResult();
             new SqliteTickerPickStore(connectionString).Save(TickerPickSelection.ReadCsv(new StringReader(picks))).GetAwaiter().GetResult();
             var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
@@ -45,7 +45,6 @@ namespace NGUInterface.Tests
 
         public void Dispose()
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             Directory.Delete(_dir, true);
         }
 

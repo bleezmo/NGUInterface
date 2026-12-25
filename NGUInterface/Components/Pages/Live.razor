@@ -1,0 +1,264 @@
+@page "/live"
+@implements IAsyncDisposable
+@inject ILiveBarSource Source
+@inject StockChartReader Reader
+@inject RunManager Runs
+@inject IJSRuntime JS
+
+<PageTitle>NGUI · Live</PageTitle>
+
+<h1>Live</h1>
+
+<section class="filters">
+    <select @bind="symbol" @bind:after="Follow" disabled="@portfolio" aria-label="Stock">
+        @foreach (var s in symbols)
+        {
+            <option value="@s">@s</option>
+        }
+    </select>
+    <label class="switch"><input type="checkbox" role="switch" @bind="portfolio" @bind:after="SwitchView" />Full portfolio</label>
+    <span class="feed-status" role="status">@Status()</span>
+</section>
+
+@if (error != null)
+{
+    <p class="notice">@error</p>
+}
+
+@if (session is { Bars.Length: > 0 } s1)
+{
+    var first = s1.Bars[0];
+    var last = s1.Bars[^1];
+    var change = last.Close - first.Open;
+    <section class="figures live-figures">
+        <div><span>@(s1.Holdings != null ? "Portfolio value" : s1.NextOpen == null ? "Last price" : "Close")</span><strong>@Price(last.Close)</strong><small>@Time(last.Time)</small></div>
+        <div><span>Since the open</span><strong class="@(change < 0 ? "err-text" : "ok-text")">@Signed(change)</strong><small>@SignedPercent(change / first.Open)</small></div>
+        <div><span>High</span><strong>@Price(s1.Bars.Max(b => b.High))</strong></div>
+        <div><span>Low</span><strong>@Price(s1.Bars.Min(b => b.Low))</strong></div>
+        @if (s1.Holdings is { } held)
+        {
+            <div><span>Holdings</span><strong>@held.Length</strong><small>@held.Count(h => h.Change > 0) up, @held.Count(h => h.Change < 0) down</small></div>
+        }
+        else
+        {
+            <div><span>Volume</span><strong>@s1.Bars.Sum(b => b.Volume).ToString("N0")</strong></div>
+        }
+    </section>
+}
+else if (session != null)
+{
+    <p class="muted">No prices for @session.Symbol yet in this session.</p>
+}
+
+<div class="viz-root @(loading ? "loading" : "")" @ref="root" hidden="@(session is not { Bars.Length: > 0 })">
+    <div class="chart-card">
+        @if (session?.Holdings != null)
+        {
+            <h2>Portfolio value</h2>
+            <p class="muted">All holdings and cash at the end of each minute, in dollars. Minutes from before this view was turned on are worked out from the shares held now.</p>
+        }
+        else
+        {
+            <h2>Price</h2>
+            <p class="muted">Price at the end of each minute, in dollars.</p>
+        }
+        <div class="chart tall" data-chart="price"><canvas class="base"></canvas><canvas class="overlay"></canvas></div>
+    </div>
+    <div class="chart-card" hidden="@(session?.Holdings != null)">
+        <h2>Volume</h2>
+        <p class="muted">Shares traded in each minute.</p>
+        <div class="chart short" data-chart="volume"><canvas class="base"></canvas><canvas class="overlay"></canvas></div>
+    </div>
+    <div class="chart-tooltip" hidden></div>
+</div>
+
+@if (session is { Holdings.Length: > 0 } all)
+{
+    <section class="holdings">
+        <h2>Holdings</h2>
+        <p class="muted table-note">Changes since the open, for the shares held now. Updated with the chart; click a column to sort by it.</p>
+        <DataTable TItem="LiveHolding" Items="all.Holdings" Columns="HoldingColumns" InitialSort="Change" />
+    </section>
+}
+else if (session is { Holdings: null, Bars.Length: > 0 } s2)
+{
+    <details class="table-view">
+        <summary>Data table (last 30 minutes)</summary>
+        <table>
+            <thead><tr><th>Minute</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th></tr></thead>
+            <tbody>
+                @foreach (var bar in s2.Bars.TakeLast(30).Reverse())
+                {
+                    <tr><td>@Time(bar.Time)</td><td>@Price(bar.Open)</td><td>@Price(bar.High)</td><td>@Price(bar.Low)</td><td>@Price(bar.Close)</td><td>@bar.Volume.ToString("N0")</td></tr>
+                }
+            </tbody>
+        </table>
+    </details>
+}
+
+@code {
+    private IReadOnlyList<string> symbols = Array.Empty<string>();
+    private string symbol = "";
+    private bool portfolio;
+    /// <summary>The holdings downloaded so far, of how many, while the portfolio's day is loaded.</summary>
+    private (int Done, int Of)? progress;
+    private LiveSession? session;
+    private DateTime? updated;
+    private bool loading;
+    private bool paused;
+    private bool redraw;
+    private string? error;
+    private ElementReference root;
+    private IJSObjectReference? module;
+    private CancellationTokenSource? following;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            symbols = await Reader.Symbols();
+            symbol = symbols.Contains("MSFT") ? "MSFT" : symbols.FirstOrDefault() ?? "";
+            if (symbols.Count == 0) { error = "No stocks in the database yet."; }
+        }
+        catch (Exception e)
+        {
+            error = $"Couldn't read the database: {e.Message}";
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Only once the page is connected, so prerendering doesn't start a second feed.
+        if (firstRender) { Follow(); }
+        if (!redraw || session is not { Bars.Length: > 0 }) { return; }
+        redraw = false;
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/livechart.js");
+            await module.InvokeVoidAsync("render", root, new { session.Symbol, Portfolio = session.Holdings != null, Open = Milliseconds(session.Open), Close = Milliseconds(session.Close), session.Bars });
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    private void SwitchView()
+    {
+        // The other view's figures would look like this one's while it loads.
+        session = null;
+        error = null;
+        Follow();
+    }
+
+    /// <summary>Follows the chosen stock, or the portfolio, until the page closes or another is chosen.</summary>
+    private void Follow()
+    {
+        following?.Cancel();
+        if (!portfolio && string.IsNullOrEmpty(symbol)) { return; }
+        following = new CancellationTokenSource();
+        _ = Follow(portfolio ? LiveSession.PORTFOLIO : symbol, following.Token);
+    }
+
+    private async Task Follow(string stock, CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (true)
+            {
+                await Update(stock, cancellationToken);
+                StateHasChanged();
+                await Source.WaitForNextBar(cancellationToken);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+    }
+
+    private async Task Update(string stock, CancellationToken cancellationToken)
+    {
+        // A run uses nearly all the requests Schwab allows a minute; one more could make one of its own fail.
+        paused = RunInProgress();
+        progress = null;
+        if (paused)
+        {
+            loading = false;
+            if (session?.Symbol != stock) { session = null; }
+            return;
+        }
+        loading = session?.Symbol != stock;
+        if (loading) { StateHasChanged(); }
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        try
+        {
+            var latest = stock == LiveSession.PORTFOLIO ? await Source.LoadPortfolio((done, of) => Progress(done, of, stop), stop.Token) : await Source.Load(stock, session, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            redraw |= !ReferenceEquals(latest, session);
+            session = latest;
+            updated = DateTime.Now;
+            error = null;
+        }
+        catch (OperationCanceledException) when (paused && !cancellationToken.IsCancellationRequested) { }
+        catch (Exception e)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            error = $"Couldn't load {stock}: {e.Message} Trying again in a minute.";
+            // Keep showing the last bars, unless they're another stock's.
+            if (session?.Symbol != stock) { session = null; }
+        }
+        loading = false;
+    }
+
+    private bool RunInProgress() => Runs.Current != null || Runs.RunnerIsRunning();
+
+    /// <summary>Shows how far a portfolio download is, and stops it when a run starts.</summary>
+    private void Progress(int done, int of, CancellationTokenSource stop)
+    {
+        if (stop.IsCancellationRequested) { return; }
+        progress = (done, of);
+        if (RunInProgress())
+        {
+            paused = true;
+            stop.Cancel();
+        }
+        StateHasChanged();
+    }
+
+    private string Status()
+    {
+        if (symbols.Count == 0 && !portfolio) { return ""; }
+        if (paused) { return "Paused while a run is in progress, so it gets all of Schwab's requests."; }
+        if (loading && portfolio && progress is var (done, of)) { return $"Loading the day's prices of each holding: {done} of {of}…"; }
+        if (loading || (session == null && error == null)) { return $"Loading {(portfolio ? LiveSession.PORTFOLIO : symbol)}…"; }
+        if (session == null) { return ""; }
+        if (session.NextOpen is DateTime next) { return $"Market closed. Showing {session.Open:dddd, MMMM d}; live again {next:dddd, MMMM d} at {next:t}."; }
+        return DateTime.Now >= session.Close ? $"Market closed at {session.Close:t}." : $"Live, every minute. Updated {updated:T}.";
+    }
+
+    // Built once, so an update keeps the chosen sort.
+    private static readonly IReadOnlyList<TableColumn<LiveHolding>> HoldingColumns =
+    [
+        new("Ticker", h => h.Symbol),
+        TableColumn<LiveHolding>.Num("Change", h => h.Change, Signed, "What the price change since the open makes on the shares held"),
+        TableColumn<LiveHolding>.Num("Change %", h => h.ChangeShare, SignedPercent, "Price change since the open"),
+        TableColumn<LiveHolding>.Num("Price", h => h.Price, Price),
+        TableColumn<LiveHolding>.Num("Shares", h => h.Quantity, v => v.ToString("#,0.####")),
+        TableColumn<LiveHolding>.Num("Value", h => h.Value, Price),
+        TableColumn<LiveHolding>.Num("Portfolio %", h => h.Weight, CellFormat.Percent, "Share of the portfolio's value, cash included"),
+    ];
+
+    private static long Milliseconds(DateTime time) => new DateTimeOffset(time).ToUnixTimeMilliseconds();
+    private static string Time(long milliseconds) => DateTimeOffset.FromUnixTimeMilliseconds(milliseconds).LocalDateTime.ToString("t");
+    private static string Price(double value) => value.ToString("N2");
+    private static string Signed(double value) => value.ToString("+#,0.00;−#,0.00;0.00");
+
+    private static string SignedPercent(double value) => value.ToString("+0.00%;−0.00%;0.00%");
+
+    public async ValueTask DisposeAsync()
+    {
+        following?.Cancel();
+        if (module == null) { return; }
+        try
+        {
+            await module.InvokeVoidAsync("dispose", root);
+            await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+    }
+}

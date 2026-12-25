@@ -65,7 +65,7 @@ namespace NGUInterface.Tests
 
         private static async Task WaitFor(Func<bool> condition)
         {
-            var deadline = DateTime.UtcNow.AddSeconds(10);
+            var deadline = DateTime.UtcNow.Add(TestTimeouts.Render);
             while (!condition() && DateTime.UtcNow < deadline) { await Task.Delay(20); }
             Assert.True(condition());
         }

@@ -20,7 +20,7 @@ namespace NGUInterface.Tests
 
         public ChartDatabase()
         {
-            Config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:sqlite"] = $"Data Source={Path.Combine(_dir, "stocks.db")}" }).Build();
+            Config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:sqlite"] = $"Data Source={Path.Combine(_dir, "stocks.db")};Pooling=False" }).Build();
             SqliteDatabase.Initialize(SqliteDatabase.GetConnectionString(Config), NullLogger.Instance, CancellationToken.None).GetAwaiter().GetResult();
         }
 
@@ -78,12 +78,11 @@ namespace NGUInterface.Tests
 
         public void Dispose()
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             // A page may still be reading in the background when a test ends; retry, then leave the temp folder rather than fail.
             for (var attempt = 0; attempt < 20; attempt++)
             {
                 try { Directory.Delete(_dir, true); return; }
-                catch (IOException) { Thread.Sleep(100); Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); }
+                catch (IOException) { Thread.Sleep(100); }
                 catch (UnauthorizedAccessException) { Thread.Sleep(100); }
             }
         }
@@ -418,7 +417,7 @@ namespace NGUInterface.Tests
             page.WaitForAssertion(() => Assert.Equal("true", page.FindAll(".segmented button").Single(b => b.TextContent == "All").GetAttribute("aria-pressed")));
             // The charts were drawn with the full history (bUnit records module calls on the page or the module, so check both).
             page.WaitForAssertion(() => Assert.Contains(_charts.Invocations.Concat(JSInterop.Invocations).Where(i => i.Identifier == "render"),
-                i => i.Arguments.OfType<StockChartData>().Single().Dates.Length == 900), TimeSpan.FromSeconds(5));
+                i => i.Arguments.OfType<StockChartData>().Single().Dates.Length == 900));
         }
     }
 }

@@ -62,6 +62,11 @@ Return by calendar year, from cash with no withdrawals:
 
 | Idea | Result | Live |
 |---|---|---|
+| Intraday signals: VWAP, gaps, time of day, buying pressure, sector leaders, breakouts | Best one (under VWAP at 10:30) earns little after costs and has 8 months of data | Not used; test VWAP again on new bars |
+| An extra buy 1% lower, sold the same day at the first price | Breaks even; yearly return unchanged | Not used |
+| Other order times, limits, or splitting orders | No reliable saving over ten years; later in the day was cheaper in 2026 only | Kept: limit orders sent before the open |
+| Predicting up or down days from cycles in volume | No frequency or combination did better than a coin toss | Not used |
+| Buying intraday falls by their speed or volume | Neither says much about the rebound; the one pattern found earns nothing with equal money in each fall | Not used |
 | Fixed 20% cash, plus more when growth beats 10% a year | Measured over 20 days it loses clearly; measured since the start it ties with fixed cash | Not used |
 | Cash that follows the account's own 20-day growth | Sells after falls and misses the rebound; 4 to 7 points a year behind a fixed 20% | Not used |
 | A large cash reserve for smoother growth | Every 10 points of cash costs about 2 points of return and takes about 3.5 off the worst drop; moving the share around does no better | Fixed share built 2026-12-24, off |
@@ -114,6 +119,176 @@ The usual tests:
 - **Results from before 2026-12-23 are less reliable.** Until then the simulator multiplied scores by a price trend that live doesn't use (the "performance override"), which raised returns by about 1.4 points. Entries that used it are marked *old scores*.
 
 ## Results log
+
+### 2026-12-25: seven more kinds of intraday signal
+
+A batch of known ideas for predicting a stock's move within the day or over the next few days, all under the same rules. 44 signals on 5-minute bars (328 stocks, 179 days, April to December 2026) and 12 on daily bars (December 2019 to December 2026). Each day, stocks were ranked by the signal, and the highest tenth was compared with the lowest over the hours that followed. To see what luck gives, the same search was repeated 200 times with the results moved to other days.
+
+| Idea | Highest tenth less lowest | Holds up? |
+|---|---|---|
+| **Price against its average for the day (VWAP) at 10:30**, to the close | −0.28% (*t* −3.2), stocks under it did better | The best one: 3% chance of luck. See below |
+| **Gap at the open**, to the close, 2019–2026 | −0.14% (*t* −3.7), stocks that opened lower did better | Yes (3% luck), but it happens at the open itself |
+| Gap at the open, from 9:35 to the close, 2026 | +0.02% (0.1) | No |
+| First half hour, for the last half hour | +0.03% (1.0) | No |
+| The same half hour on the last 20 days | +0.02% (1.8) | 8% chance of luck, smaller than the cost of trading |
+| Buying pressure (where bars close in their range) to 10:30, to the close | −0.12% (−2.2) | No: 90% chance of luck |
+| Sector moves, or its 3 most traded stocks, before the others | under 0.01% | No |
+| Uneven moves, jumps or volatility over 5 days, for the next 5 | −0.15% to +0.59% (under 1) | No |
+| Nights against days: past overnight moves, for the next 20 days, 2019–2026 | −0.77% (−1.3) | No |
+
+**Price against VWAP at 10:30.** Buying the tenth of stocks furthest under their average price at 10:35 and selling at the close:
+
+- **In its favor:** 0.21% better than the average stock (*t* 3.7), in both halves of the period, with low stocks ahead of high ones in all nine months, and the same when buying 15 minutes later.
+- **Against it:** only 0.17% in actual money, or 0.09% after an assumed 0.04% cost each way (*t* 1.1). It is strongest from 10:15 to 10:45 and about half that size at most other times, and nearly all of it is in the lowest tenth. There are no older minute bars to check it on.
+- **It didn't show in live's own buys.** Those furthest under VWAP at 10:30 did 0.03% better than the average stock to the close (*t* 0.2). Buying at 10:35 when under and late when over would have cost no less than simply buying late.
+
+**Other findings:**
+
+- **Large gaps up tend to give some back.** Stocks opening 3% or more above the rest of the market's gap fell another 0.21% against the average stock by the close (*t* −2.5, down in 6 of 7 years). Live already avoids most of this, because a buy limit at or under yesterday's close doesn't fill unless the price comes back.
+- **Breakouts from the opening range fail.** Stocks closing above the high of the first 15, 30 or 60 minutes then did 0.04% to 0.05% worse than the average stock.
+- **The market's first half hour** went the same way as its last (correlation 0.22, *t* 3.0), but the last half hour moved only 0.03% to 0.04% on average.
+- **Minute bars are good for measuring risk.** They explained 61% of the differences in tomorrow's volatility, against 50% for daily closes. Earlier tests found that weighting by volatility lowered the return, so there's no use for it in the trader yet.
+
+**Decision:** not used. The VWAP pattern is worth testing again on new minute bars.
+
+### 2026-12-25: an extra buy 1% lower, sold the same day at the first price
+
+With each buy order, place a second one for the same number of shares 1% lower. If it fills, a sell at the first order's price goes in for the rest of that day (a one-triggers-other order). Does the bounce pay?
+
+Three runs of the live setup from cash, no withdrawals, February 2015 to August 2025:
+
+| | Return | Worst drop | Total gain from the same-day trades |
+|---|---|---|---|
+| Live setup | 18.47% | 35.3% | |
+| Extra order, unsold shares kept | 18.44% | 35.6% | 0.28% of the account over 10 years, from the ones that sold |
+| Extra order, unsold shares sold at the close | 18.37% | 35.2% | 0.06% over 10 years |
+| The same, never short of cash | 18.39% | 35.2% | 0.04% over 10 years |
+
+Each filled extra order on its own, with unsold shares sold at the end of the day. Averages are per day first (*t* in brackets):
+
+| | Extra order filled | Then sold the same day | Average result |
+|---|---|---|---|
+| Real buys, April to December 2026 | 42% | 42% | −0.22% (−1.4) |
+| Simulated live buys, 2015–2025 | 32% | about 37% | +0.07% (1.7) |
+| All stocks, December 2019 to December 2026 | 39% | about 41% | +0.15% (11.3) |
+
+- **It roughly breaks even.** On the real buys, an extra order that sold made 1.12% and one that didn't lost 1.20%, so 52% had to sell and 42% did.
+- **The all-stocks figure flatters it.** It counts every day alike, but the days when many orders fill are the falling ones. With the same money in every order, the average is 0.04%.
+- **Other distances didn't help.** From 0.5% to 3% lower, real buys lost 0.10% to 0.25% per filled order, and simulated ones made 0.05% to 0.10%, none clearly different from luck except 0.5% lower (+0.05%, *t* 2.0).
+- **The sell order adds little.** Just holding the extra shares to the close gave about the same: +0.04% on the simulated buys and +0.21% on all stocks. The sell caps the gain on good days, and the bad days stay.
+- **Unsold shares** (all stocks) were down 0.59% on average at the close. Leaving the sell in place for 20 days sold 84% of them, but the other 16% were down 9.1% by then, so the average was a 0.11% loss.
+- **Tax:** the same-day gains are short-term. The simulations tax them, but don't apply the wash sale rule, which can delay the tax benefit of the losses.
+
+**How it was tested:** real buys were replayed on 5-minute bars, and a check on 1-minute bars gave the same share sold. Daily bars don't show whether the high came before or after the fall. In about half of the filled cases that matters, and there the odds seen in the 2026 5-minute bars were used. Read as daily bars, the 5-minute days gave the right answer to within 0.01%, but the odds may have been different in earlier years.
+
+**Decision:** not used.
+
+### 2026-12-25: when to place orders, and at what limit
+
+Would the trades live already makes be cheaper at another time of day, at another limit, or split up? Live sends its orders before the open as limit orders for the day. A buy's limit is the lowest of yesterday's close, yesterday's average price and the latest quote; a sell's is yesterday's close. Four sets of trades were priced again:
+
+- **Real buys:** this year's, on 5-minute bars (126 days from April) and on daily bars (152 days). The replay agreed with the real result, filled or not, for 94% of the buys. Where both filled, prices were 0.02% apart on average.
+- **Simulated buys and sells:** everything the live rules tried to trade in three runs over 2015 to 2025 (1,912 days with buys).
+- **All stocks, daily:** each of the 328 tickers on each day, December 2019 to December 2026.
+- **All stocks, 5-minute bars:** the same from April to December 2026.
+
+All figures are the price paid against buying at the open, in percent, so below zero is cheaper. Averages are per day first (*t* in brackets; above 2 is interesting for one test on its own, and dozens were made here).
+
+By time of day, for buys:
+
+| | 9:35 | 10:00 | 11:00 | 1:00 | 3:00 | Close |
+|---|---|---|---|---|---|---|
+| Real buys, 126 days | −0.01 | +0.05 | −0.14 | −0.21 | −0.25 | −0.31 (−2.2) |
+| All stocks, the same months | −0.02 | +0.02 | −0.02 | −0.03 | −0.05 | −0.08 (−1.4) |
+| **Simulated buys, 2015–2025** | | | | | | **−0.04 (−1.1)** |
+| All stocks, 2019–2026 | | | | | | +0.01 (0.4) |
+
+By kind of order, for buys. Unless it says otherwise, an unfilled order is tried again each day and bought at the open after five days:
+
+| | Filled on day one | All stocks, 2019–2026 | Real buys, 126 days |
+|---|---|---|---|
+| **Live rule** | 73% | 0.00 (0.3) | −0.04 (−0.5) |
+| Live rule, else at the end of that day | 73% | −0.01 (−0.5) | −0.08 (−1.3) |
+| Limit at yesterday's close | 83% | +0.01 (0.7) | −0.07 (−1.3) |
+| Limit 0.5% above it | 93% | 0.00 (−0.5) | −0.04 (−0.9) |
+| Limit 1% above it | 97% | 0.00 (−0.5) | −0.02 (−0.5) |
+| Split into 13 parts through the day | all | not tested | −0.15 (−1.6) |
+| Split over 3 days | | not tested | −0.08 (−0.5) |
+
+- **Buying later was cheaper this year, but not over ten.** This year's real buys were 0.3% cheaper at the close than at the open. Without the best 5 of the 152 days that falls to 0.11% (*t* −1.2). The same rules simulated over 2015 to 2025 give 0.04%, or 0.01% when each order counts the same.
+- **Live's limit costs nothing and gains nothing.** Orders that fill get a better price, but the ones that miss are the stocks that go up: in the simulated buys, those rose another 0.69% from open to close that day. The two cancel out.
+- **Looser limits fill more often without costing more.** With a limit 1% above yesterday's close, 97% fill on the first day for the same average price.
+- **Limits under the open** looked slightly better on all stocks this year (0.04% at half a percent under, *t* −2.6). It is too small and too short a test to act on, and assumes an order fills as soon as the price passes it.
+- **Splitting an order** mostly makes the price more even, not lower.
+- **Sells are the same story:** 0.02% better than the open with live's rule on all stocks (*t* −1.7), and no difference at the close in the simulations.
+- **Avoid the first minutes after the open.** The gap between buying and selling prices, estimated from 1-minute bars, was about 0.13% in the first five minutes, 0.06% until 10:30, and 0.02 to 0.03% from 11:30. Orders sent before the open mostly avoid it by filling in the opening auction.
+
+**Limits:** no bid and ask prices, so spreads are estimated and not included in the tables. The simulated buys are priced from daily bars, so only the open, the limit and the close could be tested over the long period.
+
+**Decision:** keep the orders as they are.
+
+### 2026-12-25: cycles in volume and whether the close is above the open
+
+Does some combination of frequencies in a stock's volume go with the price closing higher or lower than it opened? This is a study of prices and volume, not a run of the trader. Two kinds of volume were broken into cycles with a Fourier transform:
+
+- **Daily volume:** the last 120 trading days of each of 328 stocks, as cycles of 2 to 120 days. December 2019 to December 2026, about 483,000 stock-days.
+- **Volume during the day:** 5-minute bars against the stock's usual volume at that time of day, as cycles of 10 minutes up to the full day. May to December 2026, 159 days, about 52,000 stock-days.
+
+Both the strength of each cycle and where it was in its swing were used. Each stock was scored on doing better or worse than the middle stock that day, so the market's own direction doesn't decide the result. Combinations learned on earlier days and were scored only on later ones. "Luck" is how often the same search did at least as well with every stock's results moved to other days.
+
+How often the best guess was right on days it hadn't seen, where 50% is a coin toss (luck in brackets):
+
+| Volume, and the move it was held against | Position in each cycle | Strength of each cycle | Any curved mix of both |
+|---|---|---|---|
+| Last 120 days, next day's open to close | 50.0% (38%) | 50.0% (89%) | 50.0% (61%) |
+| Last 120 days, the last of those days itself | 50.0% (54%) | 49.9% (99%) | 50.0% (74%) |
+| Whole day, the same day's open to close | 50.0% (45%) | 50.2% (2%) | 49.9% (36%) |
+| 9:30 to 12:45, then 12:45 to the close | 50.0% (42%) | 49.6% (73%) | 49.8% (76%) |
+| Whole day, next day's open to close | 49.7% (89%) | 50.2% (19%) | 49.9% (85%) |
+
+- **No relationship found, not even in hindsight.** The two hindsight rows ask only whether volume cycles go with that same day's direction, and they don't. The one 2% is about what 15 tests give by luck, and it comes with a hit rate of 50.2%.
+- **No single frequency or pair stood out.** The best of up to 180 single measures and up to 741 pairs were no better than luck usually gives (10% to 62%). Whether a frequency pointed up or down in the first half of the period said nothing about the second half.
+- **Calling up or down outright did worse than always giving the same answer:** 50.2% to 50.8% right on daily volume, against 51.2% for always saying up.
+- **A real link would have shown.** With a made-up link planted in the results, the daily test found one as weak as 51 to 49. The test within the day has far fewer days: it found 52 to 48 but missed 51 to 49, so a link that weak could be hiding there. It would be too small to pay for trading.
+- **Why it isn't surprising:** the cycles hold everything in the volume's path except its level and trend, so this also covers most other patterns in volume alone. Volume shows how much was traded, not which side was in a hurry.
+
+**Decision:** not used.
+
+### 2026-12-25: how fast a stock falls during the day, its volume, and the rebound
+
+Does the speed of an intraday fall, or the volume during it, say anything about the rebound? This is a study of prices, not a run of the trader. It used 5-minute bars of the 328 tickers from May 7 to December 24, 2026 (161 days, after 20 days to learn each stock's usual moves), and 1-minute bars from November 19 (25 days) as a second look.
+
+- **Fall:** how far a stock is under its high of the day, in its own usual day moves (one is about 2.1%). Each stock counts once a day for each size, the first time it gets there.
+- **Speed:** the time from that high. **Volume:** shares traded during the fall, against the stock's usual for that time of day.
+- **What came next:** from the open of the next bar, minus the move of the average stock. Averages are per day first, because stocks fall together, so *t* counts days, not falls. Above 2 is interesting for one test on its own, but hundreds were made here.
+
+Average move from the fall to the close, in percent (*t*):
+
+| Size of fall | In 5–15 min | 16–30 min | 61–90 min | 91–120 min | 151–200 min | Over 200 min |
+|---|---|---|---|---|---|---|
+| 1.0 usual moves | −0.03 (−0.4) | +0.05 (0.8) | +0.09 (2.0) | +0.05 (1.2) | +0.01 (0.4) | +0.03 (1.1) |
+| 1.5 | −0.30 (−1.8) | +0.16 (1.0) | +0.25 (3.3) | +0.20 (3.4) | 0.00 (0.1) | +0.01 (0.3) |
+| 2.0 | −0.32 (−1.3) | −0.11 (−0.4) | +0.07 (0.5) | +0.15 (1.4) | +0.10 (1.1) | +0.10 (1.6) |
+
+Falls of 1.5 by speed and volume, to the close:
+
+| Volume | In 0–15 min | 16–60 min | 61–120 min | Over 120 min |
+|---|---|---|---|---|
+| Light, under 0.75x | too few | +0.23 (2.1) | +0.17 (2.2) | +0.09 (2.4) |
+| Usual, 0.75–1.5x | +0.02 (0.1) | +0.18 (1.7) | +0.17 (2.7) | +0.06 (1.7) |
+| Heavy, 1.5–3x | −0.27 (−1.4) | −0.14 (−1.1) | +0.24 (2.1) | +0.07 (1.1) |
+| Very heavy, over 3x | −0.35 (−1.2) | −0.03 (−0.2) | +0.13 (0.7) | too few |
+
+- **Speed and volume say almost nothing about a single fall.** Together they explain 0.03% of the differences in what 20,464 falls did next. A stock was about as likely to fall another third of the drop as to win a third back: it won it back first in 47% to 50% of cases.
+- **Sharp falls on heavy volume tend to go on, not rebound.** Falls of 1.5 in 15 minutes on at least 1.5 times the usual volume lost another 0.41% by the close (*t* −2.1, 361 falls). That fits news, but luck gives a result like it easily with this many tests, and the 1-minute bars leaned the other way.
+- **A volume climax isn't a turning point.** Falls that ended on a burst of volume did no better than falls where it faded.
+- **The quick bounce is gone before it can be traded.** Over 5 to 15 minutes, stocks that had just fallen did slightly better than the rest, but that mostly disappeared when buying 5 minutes later.
+- **One pattern beat luck, and still can't be traded.** Falls of 1.5 that took one to two hours gained 0.23% to the close (*t* 4.0; the best of 403 rules reaches that by luck about 2% of the time). It was there in both halves of the period and in 7 of 8 months, and entering half an hour later kept most of it. But that average counts every day alike. With the same money in each of the 1,835 falls, the gain was 0.01% before costs (0.14% against the average stock), because the days with the most falls did worst. It also faded for smaller and larger falls.
+- **Picking rules from the first half didn't carry over well.** The 20 best rules averaged +0.20% there and +0.04% in the second half.
+
+**Limits:** eight months, one market climate, and today's ticker list, so stocks that did badly enough to leave it are missing.
+
+**Decision:** not used. Worth repeating when the minute bars cover a longer period with a real market fall.
 
 ### 2026-12-24: fixed cash that rises when growth beats expectations
 

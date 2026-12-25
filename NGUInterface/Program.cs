@@ -9,7 +9,7 @@ builder.WebHost.UseStaticWebAssets();
 
 // Schwab app key, secret and account number, shared with the runner. Loaded in every environment, like the runner.
 builder.Configuration.AddUserSecrets<Program>(optional: true);
-// Settings saved on the Projection page, shared with the runner.
+// Settings saved on the Run and Projection pages, shared with the runner.
 builder.Configuration.AddLiveSettings(builder.Configuration);
 
 var ngui = builder.Configuration.GetSection(NguiOptions.SECTION).Get<NguiOptions>() ?? new NguiOptions();
@@ -35,10 +35,12 @@ builder.Services.AddSingleton<SchwabStatus>();
 builder.Services.AddSingleton<ISchwabTokenExchange, SchwabTokenExchange>();
 builder.Services.AddSingleton<SchwabSignIn>();
 builder.Services.AddSingleton<StockChartReader>();
+builder.Services.AddSingleton<ILiveBarSource, LiveBarSource>();
 builder.Services.AddHttpClient();
 builder.Services.AddSingleton<TickerPickEditor>();
 builder.Services.AddSingleton<TickerTableReader>();
 builder.Services.AddSingleton<CashSetting>();
+builder.Services.AddSingleton<MinuteBarSwitch>();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();

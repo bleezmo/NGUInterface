@@ -3,6 +3,7 @@
 @inject RunManager Runs
 @inject SchwabStatus Schwab
 @inject SchwabSignIn SignIn
+@inject MinuteBarSwitch MinuteBars
 
 <PageTitle>NGUI · Run</PageTitle>
 
@@ -47,6 +48,12 @@
         <h2>Scheduled runner</h2>
         <p>@(runnerRunning ? "Running now. NGUI can't start a run until it finishes." : "Not running.")</p>
         <p class="muted">Runs weekdays at 6:15 AM from Task Scheduler.</p>
+        <label class="switch"><input type="checkbox" role="switch" @bind:get="MinuteBars.On" @bind:set="SetMinuteBars" /> Download minute prices</label>
+        <p class="muted">After trading, saves the latest 1- and 5-minute prices of every ticker for testing strategies. Takes about 6 minutes and doesn't change any trades. A change applies from the next scheduled run.</p>
+        @if (minuteBarsError != null)
+        {
+            <p class="err-text" role="alert">@minuteBarsError</p>
+        }
     </div>
 </section>
 
@@ -130,6 +137,7 @@
     private string? message;
     private bool checkingSignIn;
     private SignInCheck? signInCheck;
+    private string? minuteBarsError;
     private SignInStatus signIn => SignIn.Status;
     private LogLevel minLevel = LogLevel.Information;
     private RunState? selected;
@@ -206,6 +214,19 @@
             _ => "Unknown run type."
         };
         Refresh();
+    }
+
+    private void SetMinuteBars(bool on)
+    {
+        minuteBarsError = null;
+        try
+        {
+            MinuteBars.Save(on);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            minuteBarsError = $"Couldn't save the change: {e.Message}";
+        }
     }
 
     private async Task CheckSignIn()

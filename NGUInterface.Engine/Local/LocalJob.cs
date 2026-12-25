@@ -100,13 +100,16 @@ namespace NumbersGoUp.Local
                 case RunTypes.TRADE_RUN:
                     await trade();
                     break;
-                default:
+                case RunTypes.RUN_BOTH:
                     await RefreshBankOrContinue(refreshBank, logger);
                     await collectData();
                     await trade();
                     await ContinueOnFailure(fitAlmaSma, "AlmaSMA fitting failed", logger);
                     await ContinueOnFailure(collectOptions, "Option spread collection failed", logger);
                     break;
+                default:
+                    // Never fall back to a run that trades.
+                    throw new ArgumentException($"Unknown run type '{runType}'", nameof(runType));
             }
         }
 

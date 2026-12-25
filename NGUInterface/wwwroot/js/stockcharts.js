@@ -1,7 +1,7 @@
 // Draws the Charts page: price, AlmaSMA with its fitted trend, the Legendre coefficients and the Fourier spectrum, on a
 // shared date axis with one crosshair. Plain canvas, no library. Colours come from CSS custom properties (see app.css).
 
-const M = { left: 64, right: 72, top: 10, bottom: 26 };
+export const M = { left: 64, right: 72, top: 10, bottom: 26 };
 const COEFFICIENT_NAMES = ["L0 level", "L1 tilt", "L2 bowl/hump", "L3 S-shape", "L4 W/M"];
 const state = new WeakMap();
 
@@ -44,7 +44,7 @@ export function dispose(root) {
     state.delete(root);
 }
 
-function readColors(root) {
+export function readColors(root) {
     const css = getComputedStyle(root);
     const v = name => css.getPropertyValue(name).trim();
     return {
@@ -54,7 +54,7 @@ function readColors(root) {
     };
 }
 
-function setup(canvas, el) {
+export function setup(canvas, el) {
     const dpr = window.devicePixelRatio || 1;
     const width = el.clientWidth, height = canvas.clientHeight;
     for (const c of [canvas, el.querySelector("canvas.overlay")]) {
@@ -90,7 +90,7 @@ function drawChart(s, c) {
     drawDates(s, g);
 }
 
-function niceTicks(min, max, count = 5) {
+export function niceTicks(min, max, count = 5) {
     if (min === max) { min -= 1; max += 1; }
     const raw = (max - min) / count;
     const mag = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -101,7 +101,7 @@ function niceTicks(min, max, count = 5) {
 }
 
 // Axis labels with as many decimals as the tick spacing needs.
-function tickLabel(v, step) {
+export function tickLabel(v, step) {
     const decimals = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
     return Math.abs(v) < step / 1e6 ? "0" : v.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }

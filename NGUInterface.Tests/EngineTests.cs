@@ -21,13 +21,12 @@ namespace NGUInterface.Tests
 
         public void Dispose()
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             Directory.Delete(_dir, true);
         }
 
         private IConfiguration Config(bool enableTrading = true) => new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["ConnectionStrings:sqlite"] = $"Data Source={Path.Combine(_dir, "stocks.db")}",
+            ["ConnectionStrings:sqlite"] = $"Data Source={Path.Combine(_dir, "stocks.db")};Pooling=False",
             ["SchwabRefreshTokenFile"] = Path.Combine(_dir, "refresh_token"),
             ["NUMBERS_GO_UP_EXTERNAL"] = _dir,
             ["LocalRunner:EnableTrading"] = enableTrading.ToString(),
@@ -90,10 +89,18 @@ namespace NGUInterface.Tests
         }
 
         [Fact]
+        public async Task CopiedEngine_RefusesAnUnknownRunType()
+        {
+            // It must never fall back to a run that trades.
+            Task Step() => throw new InvalidOperationException("a step ran");
+            await Assert.ThrowsAsync<ArgumentException>(() => LocalJob.RunSteps("colect", Step, Step, Step, Step, Step, NullLogger.Instance));
+        }
+
+        [Fact]
         public async Task TickerPicks_AreReadFromTheDatabase()
         {
             // The runner and NGUInterface share the TickerPicks table.
-            var connectionString = $"Data Source={Path.Combine(_dir, "picks.db")}";
+            var connectionString = $"Data Source={Path.Combine(_dir, "picks.db")};Pooling=False";
             await SqliteDatabase.Initialize(connectionString, NullLogger.Instance, CancellationToken.None);
             var store = new SqliteTickerPickStore(connectionString);
             await store.Save(new[] { new NumbersGoUp.Utils.TickerPickEntry("MSFT", 5) });
@@ -101,7 +108,6 @@ namespace NGUInterface.Tests
             var picks = await new NumbersGoUp.Utils.StoreTickerPickProcessor(store, new LocalJobCancellation(CancellationToken.None), NullLogger<NumbersGoUp.Utils.StoreTickerPickProcessor>.Instance).GetTickers();
 
             Assert.Equal(("MSFT", 5.0), picks.Select(p => (p.Symbol, p.Score)).Single());
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         }
 
         [Fact]

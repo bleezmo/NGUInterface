@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using NGUInterface.Components.Pages;
 using NGUInterface.Services;
 using NumbersGoUp.Local;
+using NumbersGoUpBase.Utils;
 
 namespace NGUInterface.Tests
 {
@@ -36,13 +37,17 @@ namespace NGUInterface.Tests
         private readonly FakeProcessCheck _process = new();
         private readonly RunManager _manager;
         private readonly string _dir = Directory.CreateTempSubdirectory("ngui-page-").FullName;
+        private readonly IConfigurationRoot _config;
+        private string SettingsFile => Path.Combine(_dir, "live_settings.json");
 
         public HomePageTests()
         {
             _manager = new RunManager(_runner, _process, Options.Create(new NguiOptions()), NullLogger<RunManager>.Instance);
-            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["SchwabRefreshTokenFile"] = Path.Combine(_dir, "refresh_token") }).Build();
+            var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["SchwabRefreshTokenFile"] = Path.Combine(_dir, "refresh_token"), [LiveSettings.FILE_KEY] = SettingsFile, ["MinuteBars:DailyDownload"] = "true" });
+            var config = _config = settings.AddLiveSettings(settings.Build()).Build();
             Services.AddSingleton(_manager);
             Services.AddSingleton(new SchwabStatus(config, NullLoggerFactory.Instance));
+            Services.AddSingleton(new MinuteBarSwitch(config, NullLogger<MinuteBarSwitch>.Instance));
             // No Schwab settings, so starting a sign-in fails before it listens.
             Services.AddSingleton(new SchwabSignIn(config, new SchwabTokenExchange(config), NullLogger<SchwabSignIn>.Instance));
         }
@@ -133,7 +138,7 @@ namespace NGUInterface.Tests
             Assert.True(Button(page, "Collect data").HasAttribute("disabled"));
             Button(page, "Stop").Click();
 
-            page.WaitForAssertion(() => Assert.Contains("Stopped", page.Find(".run-head").TextContent), TimeSpan.FromSeconds(5));
+            page.WaitForAssertion(() => Assert.Contains("Stopped", page.Find(".run-head").TextContent));
         }
 
         [Fact]
@@ -154,9 +159,44 @@ namespace NGUInterface.Tests
             page.WaitForAssertion(() => Assert.Contains("Missing Schwab settings: schwab_appkey", page.Find(".card").TextContent));
         }
 
+        [Fact]
+        public void TheMinutePriceSwitch_StartsAsSet_AndIsSavedForTheScheduledRunner()
+        {
+            // What the runner does when it starts: its own settings, with the saved file over them.
+            bool Runner() => MinuteBarSettings.From(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["MinuteBars:DailyDownload"] = "true" }).AddLiveSettings(_config).Build()).DailyDownload;
+            var page = Render<Home>();
+            Assert.True(page.Find("input[role=switch]").IsChecked());
+            Assert.False(File.Exists(SettingsFile));
+
+            page.Find("input[role=switch]").Change(false);
+
+            Assert.False(page.Find("input[role=switch]").IsChecked());
+            Assert.False(Runner());
+            Assert.False(Render<Home>().Find("input[role=switch]").IsChecked());
+
+            page.Find("input[role=switch]").Change(true);
+
+            Assert.True(page.Find("input[role=switch]").IsChecked());
+            Assert.True(Runner());
+            Assert.Empty(_runner.Started);
+        }
+
+        [Fact]
+        public void WhenTheMinutePriceSwitchCantBeSaved_ItSaysSo_AndStaysAsItWas()
+        {
+            var page = Render<Home>();
+            File.WriteAllText(SettingsFile, "not settings");
+
+            page.Find("input[role=switch]").Change(false);
+
+            Assert.StartsWith("Couldn't save the change", page.Find("[role=alert]").TextContent);
+            Assert.True(page.Find("input[role=switch]").IsChecked());
+            Assert.Equal("not settings", File.ReadAllText(SettingsFile));
+        }
+
         private List<string> WaitForStart()
         {
-            var deadline = DateTime.UtcNow.AddSeconds(5);
+            var deadline = DateTime.UtcNow.Add(TestTimeouts.Render);
             while (_runner.Started.Count == 0 && DateTime.UtcNow < deadline) { Thread.Sleep(10); }
             return _runner.Started;
         }
